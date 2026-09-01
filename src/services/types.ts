@@ -1,4 +1,4 @@
-export type SecurityType = 'stock' | 'fund' | 'etf' | 'bond' | 'gold' | 'cash';
+export type SecurityType = "stock" | "fund" | "etf" | "bond" | "gold" | "cash";
 
 export interface SecurityInfo {
   code: string;
@@ -6,7 +6,7 @@ export interface SecurityInfo {
   type: SecurityType;
   currentPrice?: number;
   lastUpdate?: Date;
-  market?: 'sh' | 'sz' | 'hk'; // 上海、深圳、香港
+  market?: "sh" | "sz" | "bj" | "hk"; // 上海、深圳、北京、香港
   sector?: string; // 所属板块
   industry?: string; // 所属行业
 }
@@ -32,4 +32,4 @@ export interface SearchResult {
   market: string; // 市场代码，如 'sh'、'sz'、'hk'、'unknown'
   sector?: string; // 所属板块
   industry?: string; // 所属行业
-} 
+}

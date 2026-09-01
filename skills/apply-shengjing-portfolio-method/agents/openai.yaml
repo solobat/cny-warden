@@ -1,0 +1,4 @@
+interface:
+  display_name: "盛京组合方法"
+  short_description: "基于组合投资、公司质地、估值与低频再平衡原则生成仓位建议"
+  default_prompt: "Use $apply-shengjing-portfolio-method to assess my portfolio positions and produce explainable add, hold, reduce, or exit recommendations."

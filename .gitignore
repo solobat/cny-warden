@@ -29,6 +29,9 @@ pnpm-debug.log*
 .env.development.local
 .env.test.local
 .env.production.local
+server/.env
+server/data/
+server/logs/
 
 # 系统文件
 .DS_Store
@@ -44,4 +47,4 @@ coverage
 
 # Chrome 扩展相关
 *.crx
-*.pem 
+*.pem

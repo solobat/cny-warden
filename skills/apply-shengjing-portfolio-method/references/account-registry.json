@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-08-11",
+  "identity_policy": "Accept stable platform IDs or a documented cross-platform evidence chain; never accept a display-name match by itself.",
+  "accounts": [
+    {
+      "platform": "weibo",
+      "status": "confirmed",
+      "stable_id": "7737396735",
+      "display_names": ["盛京剑客不复盘"],
+      "canonical_url": "https://weibo.com/u/7737396735",
+      "confidence": "high",
+      "evidence": [
+        {
+          "url": "https://weibo.com/u/7737396735",
+          "tier": "first_party_profile",
+          "note": "The public profile has the stable uid 7737396735 and the display name 盛京剑客不复盘."
+        },
+        {
+          "url": "https://www.sina.cn/news/detail/4934623911741614.html",
+          "tier": "direct_platform_reproduction",
+          "note": "A post by uid 7737396735 reproduces a 剑客杂谈 article and identifies it as 盛京剑客's public-account article."
+        },
+        {
+          "url": "https://mp.weixin.qq.com/s?__biz=MzU1NjUwNjM4Ng==&mid=2247485437&idx=2&sn=84a618acd994ed50f5abb3851d4b42e6&chksm=fbc54b80ccb2c2963d343e209a682fc42f5ee25977d9d7135cdf8e564c20f6b47d523903920b",
+          "tier": "first_party_cross_platform_statement",
+          "note": "The public-account statement identifies the author's Weibo name as 盛京剑客不复盘."
+        }
+      ]
+    },
+    {
+      "platform": "wechat",
+      "status": "confirmed",
+      "stable_id": "gh_fcd532200ad0",
+      "biz_id": "MzU1NjUwNjM4Ng==",
+      "display_names": ["盛京剑客", "剑客杂谈"],
+      "canonical_url": "https://mp.data258.com/article/category/gh_fcd532200ad0",
+      "confidence": "high",
+      "evidence": [
+        {
+          "url": "https://mp.data258.com/article/category/gh_fcd532200ad0",
+          "tier": "public_account_index",
+          "note": "The indexed account describes itself as the unique authentic public account and repeats the long-standing 2007 full-time trading biography."
+        },
+        {
+          "url": "https://tylorliu.github.io/152112606.html",
+          "tier": "archived_first_party_statement",
+          "note": "A 2020 reproduced statement says the official public account was then named 剑客杂谈; current indexes show the later name 盛京剑客."
+        },
+        {
+          "url": "https://mp.weixin.qq.com/s?__biz=MzU1NjUwNjM4Ng==&mid=2247485437&idx=2&sn=84a618acd994ed50f5abb3851d4b42e6&chksm=fbc54b80ccb2c2963d343e209a682fc42f5ee25977d9d7135cdf8e564c20f6b47d523903920b",
+          "tier": "first_party_cross_platform_statement",
+          "note": "A 2022 public-account statement says only the public account named 盛京剑客 is authentic and connects it to the author's other channels."
+        }
+      ]
+    },
+    {
+      "platform": "zhihu",
+      "status": "historical_deleted",
+      "stable_id": "6e73d75a4987902b60d2f30d4da76da6",
+      "display_names": ["盛京剑客", "知乎用户"],
+      "canonical_url": null,
+      "confidence": "high",
+      "evidence": [
+        {
+          "url": "https://www.zhihu.com/api/v4/answers/278292975?include=author",
+          "tier": "first_party_platform_api",
+          "note": "The retained answer resolves to the stable author id and the biography 07年起全职操盘，现为独立投资人."
+        },
+        {
+          "url": "https://www.zhihu.com/api/v4/answers/1812053148?include=author",
+          "tier": "first_party_platform_api",
+          "note": "A second retained answer resolves to the same stable author id."
+        },
+        {
+          "url": "https://tylorliu.github.io/152112606.html",
+          "tier": "archived_first_party_statement",
+          "note": "The 2020 statement says the Zhihu account had already been abandoned."
+        },
+        {
+          "url": "https://mp.weixin.qq.com/s?__biz=MzU1NjUwNjM4Ng==&mid=2247485437&idx=2&sn=84a618acd994ed50f5abb3851d4b42e6&chksm=fbc54b80ccb2c2963d343e209a682fc42f5ee25977d9d7135cdf8e564c20f6b47d523903920b",
+          "tier": "first_party_cross_platform_statement",
+          "note": "The 2022 public-account statement describes the loss of the Zhihu channel."
+        }
+      ]
+    },
+    {
+      "platform": "xueqiu",
+      "status": "historical_deleted",
+      "stable_id": "6784593966",
+      "display_names": ["盛京剑客"],
+      "canonical_url": "https://xueqiu.com/u/6784593966",
+      "confidence": "high",
+      "evidence": [
+        {
+          "url": "https://tylorliu.github.io/152112606.html",
+          "tier": "archived_first_party_statement",
+          "note": "A 2020 reproduced statement identified a Snowball account named 盛京剑客 as official."
+        },
+        {
+          "url": "https://xueqiu.com/9411491083/227474513/268305950",
+          "tier": "secondary_platform_statement",
+          "note": "A 2022 Snowball discussion says the author had left Snowball."
+        },
+        {
+          "url": "https://github.com/fa93hws/snowball-rss/issues/88",
+          "tier": "independent_automated_archive",
+          "note": "An automated subscription record maps 盛京剑客 posts to Snowball uid 6784593966."
+        },
+        {
+          "url": "http://bbs.toptraders.cn/thread-304-1-1.html",
+          "tier": "independent_reproduction",
+          "note": "A reproduced post credits 盛京剑客 and preserves an original xueqiu.com/6784593966 status URL."
+        },
+        {
+          "url": "https://zhuanlan.zhihu.com/p/419628555",
+          "tier": "independent_index",
+          "note": "A third-party index links 盛京剑客 to the same Snowball uid."
+        }
+      ]
+    },
+    {
+      "platform": "xueqiu",
+      "status": "excluded_impostor_or_parody",
+      "stable_id": "9908169081",
+      "display_names": ["盛京剑客"],
+      "canonical_url": "https://xueqiu.com/u/9908169081",
+      "confidence": "high",
+      "evidence": [
+        {
+          "url": "https://xueqiu.com/u/9908169081",
+          "tier": "first_party_profile",
+          "note": "The profile description and posts explicitly ridicule 剩精雞客 and therefore contradict self-authorship."
+        }
+      ]
+    }
+  ]
+}

@@ -18,20 +18,30 @@ export default defineManifest({
   },
   web_accessible_resources: [
     {
-      resources: ["img/icon-16.png", "img/icon-32.png", "img/icon-48.png", "img/icon-128.png"],
+      resources: [
+        "img/icon-16.png",
+        "img/icon-32.png",
+        "img/icon-48.png",
+        "img/icon-128.png",
+      ],
       matches: ["<all_urls>"],
-    }
+    },
   ],
-  permissions: [
-    'storage',
-    'notifications'
-  ],
+  permissions: ["storage", "notifications", "alarms"],
   host_permissions: [
     "http://localhost:5175/*",
+    "http://127.0.0.1:17830/*",
+    "http://localhost:17830/*",
     "https://push2.eastmoney.com/*",
     "https://searchapi.eastmoney.com/*",
+    "https://np-anotice-stock.eastmoney.com/*",
     "https://hq.sinajs.cn/*",
-    "https://suggest3.sinajs.cn/*"
+    "http://hq.sinajs.cn/*",
+    "https://suggest3.sinajs.cn/*",
+    "https://d.10jqka.com.cn/*",
+    "https://search.10jqka.com.cn/*",
+    "https://api.tushare.pro/*",
+    "http://api.tushare.pro/*",
   ],
   background: {
     service_worker: "src/background/index.ts",

@@ -1,110 +1,120 @@
-import React, { useEffect } from 'react';
-import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
-import { useInvestmentStore } from '../store';
+import React, { useEffect, useMemo, useState } from "react";
+import { useInvestmentStore } from "../store";
+import { useConfigStore } from "../store/configStore";
+import { FinanceServiceFactory } from "../services/factory";
+import { PriceUpdater } from "../services/priceUpdater";
 
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D', '#FFC658', '#FF7C43'];
+const money = (value: number) =>
+  `¥${value.toLocaleString("zh-CN", { maximumFractionDigits: 0 })}`;
 
 export const App: React.FC = () => {
   const { investments, loadInvestments } = useInvestmentStore();
+  const { loadConfig, theme } = useConfigStore();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await PriceUpdater.getInstance().refreshNow(true);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   useEffect(() => {
-    loadInvestments();
-  }, [loadInvestments]);
+    const initialize = async () => {
+      await loadConfig();
+      await loadInvestments();
+      FinanceServiceFactory.setDefaultSource(
+        useConfigStore.getState().defaultSource,
+      );
+      if (useInvestmentStore.getState().investments.length) await refresh();
+    };
+    initialize();
+  }, [loadInvestments, loadConfig]);
 
-  const totalAmount = investments.reduce((sum, inv) => {
-    // 现金类型特殊处理，价格始终为1
-    const price = inv.type === 'cash' ? 1 : (inv.currentPrice || 0);
-    return sum + price * inv.amount;
-  }, 0);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+  }, [theme]);
 
-  const chartData = investments.map(inv => ({
-    name: inv.name,
-    value: (inv.type === 'cash' ? 1 : (inv.currentPrice || 0)) * inv.amount
-  }));
+  const summary = useMemo(() => {
+    const rows = investments
+      .map((investment) => {
+        const price =
+          investment.type === "cash" ? 1 : investment.currentPrice || 0;
+        return {
+          ...investment,
+          value: price * investment.amount,
+          contribution: (investment.priceChange || 0) * investment.amount,
+        };
+      })
+      .sort((a, b) => b.value - a.value);
+    const total = rows.reduce((sum, row) => sum + row.value, 0);
+    const dayChange = rows.reduce((sum, row) => sum + row.contribution, 0);
+    return { rows, total, dayChange };
+  }, [investments]);
 
   return (
-    <div className="w-[800px] min-h-screen bg-base-100 p-4">
-      <div className="max-w-full mx-auto">
-        <div className="flex justify-between items-center mb-4">
-          <h1 className="text-xl font-bold">投资组合概览</h1>
-          <a
-            href="options.html"
-            target="_blank"
-            className="btn btn-primary btn-sm"
-          >
-            管理投资组合
-          </a>
+    <main className="popup-shell">
+      <header>
+        <div>
+          <p>CNY WARDEN</p>
+          <h1>组合速览</h1>
         </div>
-
-        {investments.length > 0 ? (
-          <div className="space-y-4">
-            <div className="bg-base-200 rounded-lg p-4">
-              <h2 className="text-lg font-semibold mb-4">资产分布</h2>
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={chartData}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={false}
-                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                      outerRadius={80}
-                      fill="#8884d8"
-                      dataKey="value"
-                    >
-                      {chartData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                      ))}
-                    </Pie>
-                  </PieChart>
-                </ResponsiveContainer>
+        <button
+          type="button"
+          className="popup-refresh"
+          onClick={refresh}
+          disabled={refreshing || !investments.length}
+          aria-label="刷新行情"
+        >
+          {refreshing ? "刷新中" : "刷新"}
+        </button>
+      </header>
+      <section className="popup-balance">
+        <span>总市值</span>
+        <strong>{money(summary.total)}</strong>
+        <small className={summary.dayChange >= 0 ? "up" : "down"}>
+          今日 {summary.dayChange >= 0 ? "+" : ""}
+          {money(summary.dayChange)}
+        </small>
+      </section>
+      {summary.rows.length ? (
+        <ol className="popup-holdings">
+          {summary.rows.slice(0, 6).map((row) => (
+            <li key={row.id}>
+              <div>
+                <strong>{row.name}</strong>
+                <small>{row.code}</small>
               </div>
-            </div>
-
-            <div className="bg-base-200 rounded-lg p-4">
-              <h2 className="text-lg font-semibold mb-4">持仓明细</h2>
-              <div className="overflow-x-auto">
-                <table className="table table-zebra w-full">
-                  <thead>
-                    <tr>
-                      <th>名称</th>
-                      <th>代码</th>
-                      <th>持仓数量</th>
-                      <th>当前价格</th>
-                      <th>市值</th>
-                      <th>实际占比</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {investments.map((investment) => (
-                      <tr key={investment.id}>
-                        <td>{investment.name}</td>
-                        <td>{investment.code}</td>
-                        <td>{investment.amount}</td>
-                        <td>¥{(investment.type === 'cash' ? 1 : (investment.currentPrice || 0)).toFixed(2)}</td>
-                        <td>¥{((investment.type === 'cash' ? 1 : (investment.currentPrice || 0)) * investment.amount).toFixed(2)}</td>
-                        <td>{totalAmount > 0 ? `${(((investment.type === 'cash' ? 1 : (investment.currentPrice || 0)) * investment.amount / totalAmount) * 100).toFixed(2)}%` : '-'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div>
+                <strong>{money(row.value)}</strong>
+                <small>
+                  {summary.total
+                    ? `${((row.value / summary.total) * 100).toFixed(1)}%`
+                    : "—"}
+                </small>
               </div>
-            </div>
-          </div>
-        ) : (
-          <div className="text-center py-8">
-            <p className="text-lg mb-4">暂无投资数据</p>
-            <a
-              href="options.html"
-              target="_blank"
-              className="btn btn-primary"
-            >
-              添加投资
-            </a>
-          </div>
-        )}
-      </div>
-    </div>
+              <i>
+                <span
+                  style={{
+                    width: `${summary.total ? Math.max((row.value / summary.total) * 100, 2) : 0}%`,
+                  }}
+                />
+              </i>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <div className="popup-empty">
+          <strong>组合还是空的</strong>
+          <span>打开管理页录入第一笔持仓，行情和分析会自动生成。</span>
+        </div>
+      )}
+      <a href="options.html" target="_blank" className="popup-manage">
+        打开完整资产看板 <span aria-hidden="true">→</span>
+      </a>
+    </main>
   );
-}; 
+};

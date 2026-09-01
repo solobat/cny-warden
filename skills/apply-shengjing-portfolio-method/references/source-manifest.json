@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "reviewed_at": "2026-08-11",
+  "sources": [
+    {
+      "id": "identity-statement-2020",
+      "platform": "archive",
+      "kind": "html",
+      "url": "https://tylorliu.github.io/152112606.html",
+      "identity_status": "archived_first_party_statement",
+      "attribution_tier": "high",
+      "topics": ["identity"]
+    },
+    {
+      "id": "weibo-feed-7737396735",
+      "platform": "weibo",
+      "kind": "weibo_feed",
+      "url": "https://m.weibo.cn/u/7737396735",
+      "account_id": "7737396735",
+      "identity_status": "confirmed",
+      "attribution_tier": "first_party",
+      "topics": ["investment", "portfolio", "valuation"],
+      "pages": 1
+    },
+    {
+      "id": "weibo-wechat-crosspost-2023",
+      "platform": "weibo",
+      "kind": "html",
+      "url": "https://www.sina.cn/news/detail/4934623911741614.html",
+      "identity_status": "direct_platform_reproduction",
+      "attribution_tier": "high",
+      "topics": ["identity", "macro", "risk"]
+    },
+    {
+      "id": "wechat-account-index",
+      "platform": "wechat",
+      "kind": "html",
+      "url": "https://mp.data258.com/article/category/gh_fcd532200ad0",
+      "account_id": "gh_fcd532200ad0",
+      "identity_status": "confirmed_index",
+      "attribution_tier": "medium",
+      "topics": ["identity", "article_index"]
+    },
+    {
+      "id": "wechat-cross-platform-statement-2022",
+      "platform": "wechat",
+      "kind": "html",
+      "url": "https://mp.weixin.qq.com/s?__biz=MzU1NjUwNjM4Ng==&mid=2247485437&idx=2&sn=84a618acd994ed50f5abb3851d4b42e6&chksm=fbc54b80ccb2c2963d343e209a682fc42f5ee25977d9d7135cdf8e564c20f6b47d523903920b",
+      "account_id": "gh_fcd532200ad0",
+      "identity_status": "first_party_cross_platform_statement",
+      "attribution_tier": "high",
+      "topics": ["identity"]
+    },
+    {
+      "id": "zhihu-positive-expectation-system",
+      "platform": "zhihu",
+      "kind": "zhihu_answer",
+      "url": "https://www.zhihu.com/answer/278292975",
+      "answer_id": "278292975",
+      "account_id": "6e73d75a4987902b60d2f30d4da76da6",
+      "identity_status": "historical_deleted",
+      "attribution_tier": "first_party",
+      "topics": ["trading_system", "evidence"]
+    },
+    {
+      "id": "zhihu-professional-futures-trader",
+      "platform": "zhihu",
+      "kind": "zhihu_answer",
+      "url": "https://www.zhihu.com/answer/1812053148",
+      "answer_id": "1812053148",
+      "account_id": "6e73d75a4987902b60d2f30d4da76da6",
+      "identity_status": "historical_deleted",
+      "attribution_tier": "first_party",
+      "topics": ["trading", "limitations"]
+    },
+    {
+      "id": "sina-price-earnings-formula",
+      "platform": "archive",
+      "kind": "html",
+      "url": "https://blog.sina.com.cn/s/blog_5fcf39aa0102y4fg.html",
+      "identity_status": "attributed_reproduction",
+      "attribution_tier": "medium",
+      "topics": ["valuation", "growth"]
+    },
+    {
+      "id": "sina-minimal-valuation-system",
+      "platform": "archive",
+      "kind": "html",
+      "url": "https://blog.sina.com.cn/s/blog_5fcf39aa0102ykpr.html",
+      "identity_status": "attributed_reproduction",
+      "attribution_tier": "medium",
+      "topics": ["valuation", "portfolio", "rebalance"]
+    },
+    {
+      "id": "cnblogs-buffett-method-reproduction",
+      "platform": "archive",
+      "kind": "html",
+      "url": "https://www.cnblogs.com/luoluo-123/p/10962637.html",
+      "identity_status": "attributed_reproduction",
+      "attribution_tier": "medium",
+      "topics": ["business_quality", "investment_framework", "learning"]
+    },
+    {
+      "id": "xueqiu-no-concentration-reproduction",
+      "platform": "xueqiu",
+      "kind": "html",
+      "url": "https://xueqiu.com/5455690254/259896015",
+      "identity_status": "secondary_reproduction",
+      "attribution_tier": "medium",
+      "topics": ["concentration", "leverage", "risk"]
+    },
+    {
+      "id": "xueqiu-historical-profile-6784593966",
+      "platform": "xueqiu",
+      "kind": "html",
+      "url": "https://xueqiu.com/u/6784593966",
+      "account_id": "6784593966",
+      "identity_status": "historical_deleted",
+      "attribution_tier": "first_party_if_accessible",
+      "topics": ["identity", "historical_index"]
+    },
+    {
+      "id": "xueqiu-platform-interview",
+      "platform": "xueqiu",
+      "kind": "html",
+      "url": "https://xueqiu.com/1469840709/222521949",
+      "identity_status": "platform_interview",
+      "attribution_tier": "medium",
+      "topics": ["investment_framework", "trading_system"]
+    }
+  ]
+}

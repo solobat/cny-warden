@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "snapshot_date": "2026-08-11",
+  "sources": [
+    {
+      "id": "uibe-faculty-profile",
+      "kind": "html",
+      "tier": 1,
+      "title": "张新民教师主页",
+      "url": "https://bs.uibe.edu.cn/News/ViewTeacher.aspx?NewsId=62&SystemName=GJSXYTeacher",
+      "required_markers": ["张新民", "财报掘金", "财务报表分析"],
+      "supports": ["identity", "bibliography", "research_record"]
+    },
+    {
+      "id": "uibe-eight-views-2015",
+      "kind": "html",
+      "tier": 1,
+      "title": "2015年全国MBA院校会计学教学研讨会在我校举行",
+      "url": "https://news.uibe.edu.cn/info/1608/19723.htm",
+      "required_markers": ["张新民", "战略分析", "项目质量分析", "前景分析"],
+      "supports": ["exact_eight_views", "three_statement_strategy", "parent_consolidated_comparison"]
+    },
+    {
+      "id": "uibe-strategy-lecture-2022",
+      "kind": "html",
+      "tier": 1,
+      "title": "财务报表、企业战略与竞争力分析",
+      "url": "https://news.uibe.edu.cn/info/1393/63108.htm",
+      "required_markers": ["张新民", "企业战略", "竞争力"],
+      "supports": ["strategy_execution", "diversification", "expansion_mode", "competitiveness"]
+    },
+    {
+      "id": "uibe-four-quality-2011",
+      "kind": "html",
+      "tier": 1,
+      "title": "企业财务状况质量分析理论研讨会在我校举行",
+      "url": "https://news.uibe.edu.cn/info/1381/28863.htm",
+      "required_markers": ["张新民", "资产质量", "资本（结构）质量", "利润质量", "现金流量质量"],
+      "supports": ["four_quality_framework"]
+    },
+    {
+      "id": "uibe-risk-structure-2014",
+      "kind": "html",
+      "tier": 1,
+      "title": "张新民教授等参加中国会计学会会计教育专业委员会",
+      "url": "https://news.uibe.edu.cn/info/1381/26551.htm",
+      "required_markers": ["张新民", "资源结构", "资本结构", "风险"],
+      "supports": ["strategy_structure_risk"]
+    },
+    {
+      "id": "uibe-framework-origin",
+      "kind": "html",
+      "tier": 1,
+      "title": "张新民相关人物与成果介绍",
+      "url": "https://news.uibe.edu.cn/info/1259/3275.htm",
+      "required_markers": ["张新民", "财务状况质量", "比率分析"],
+      "supports": ["framework_motivation", "four_quality_framework"]
+    },
+    {
+      "id": "asset-resource-strategy-2015",
+      "kind": "pdf",
+      "tier": 2,
+      "title": "资产：企业的资源配置战略",
+      "url": "https://www.zgcznet.com/upload/202004/20200408/20200408220016/CWKJ2015_21/PDF/chapter11.pdf",
+      "expected_sha256": "70091842a73f1879cea3c8545750f42234016126fde366bb301a646a057676e7",
+      "required_markers": ["张新民", "资源配置战略", "经营资产"],
+      "supports": ["asset_structure_strategy"]
+    },
+    {
+      "id": "data-resources-analysis-2025",
+      "kind": "html",
+      "tier": 1,
+      "title": "数据资源入表与财务报表分析",
+      "url": "https://www.zgcznet.com/zdct/202512/20251209/j_2025120908572700017652419806584624.html",
+      "required_markers": ["张新民", "数据资源", "商业模式"],
+      "supports": ["data_resource_quality", "business_model_fit"]
+    },
+    {
+      "id": "tsinghua-enterprise-statements-2e",
+      "kind": "html",
+      "tier": 1,
+      "title": "企业财务报表分析（第二版）",
+      "url": "https://www.tup.tsinghua.edu.cn/bookscenter/book_04109501.html",
+      "required_markers": ["张新民", "企业财务报表分析", "9787302253242"],
+      "supports": ["book_metadata", "book_architecture", "ratio_limitations"]
+    },
+    {
+      "id": "hep-financial-analysis-4e",
+      "kind": "html",
+      "tier": 1,
+      "title": "财务报表分析（第四版）",
+      "url": "https://xuanshu.hep.com.cn/front/book/findBookDetails?bookId=5e73a5a4b0b2bda7c523c6e3",
+      "required_markers": ["张新民", "王秀丽", "978-7-04-053847-2"],
+      "supports": ["book_metadata", "strategic_management_orientation"]
+    },
+    {
+      "id": "hep-financial-analysis-toc",
+      "kind": "html",
+      "tier": 1,
+      "title": "财务报表分析目录",
+      "url": "https://xuanshu.hep.com.cn/front/h5Mobile/bookDetails?bookId=59ce4718ba9eb884cf81d476",
+      "required_markers": ["张新民", "合并财务报表", "现金流量质量"],
+      "supports": ["book_architecture"]
+    },
+    {
+      "id": "hep-strategic-perspective-2017",
+      "kind": "html",
+      "tier": 1,
+      "title": "战略视角下的财务报表分析",
+      "url": "https://xuanshu.hep.com.cn/front/book/findBookDetails?bookId=59cf3057ba9eb884cf82167c",
+      "required_markers": ["张新民", "978-7-04-046952-3", "企业的资源配置战略", "母公司与合并资产负债表"],
+      "supports": ["book_metadata", "asset_structure_strategy", "parent_consolidated_comparison", "operating_asset_competitiveness"]
+    }
+  ]
+}

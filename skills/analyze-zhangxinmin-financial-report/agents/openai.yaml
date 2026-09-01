@@ -1,0 +1,4 @@
+interface:
+  display_name: "张新民财报分析框架"
+  short_description: "以战略、资产、利润、现金流和资本结构质量解读上市公司财报"
+  default_prompt: "Use $analyze-zhangxinmin-financial-report to analyze the latest financial report with source-traceable evidence."

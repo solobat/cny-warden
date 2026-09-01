@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "snapshot_date": "2026-08-11",
+  "canonical_name": "张新民",
+  "romanized_name": "Zhang Xinmin",
+  "identity": {
+    "institution": "对外经济贸易大学国际商学院",
+    "role": "教授",
+    "canonical_profile_source_id": "uibe-faculty-profile",
+    "canonical_profile_url": "https://bs.uibe.edu.cn/News/ViewTeacher.aspx?NewsId=62&SystemName=GJSXYTeacher"
+  },
+  "allowed_domains": [
+    "bs.uibe.edu.cn",
+    "news.uibe.edu.cn",
+    "www.tup.tsinghua.edu.cn",
+    "xuanshu.hep.com.cn",
+    "www.zgcznet.com"
+  ],
+  "identity_markers": [
+    "张新民",
+    "财务报表分析"
+  ],
+  "disambiguation_rule": "Require an allowlisted institutional, publisher, or periodical domain plus source-specific author/title markers. Do not accept name-only matches, social profiles, reposts, or search snippets as identity proof."
+}
