@@ -67,3 +67,25 @@ func TestQuoteCacheAndHistory(t *testing.T) {
 		t.Fatalf("unexpected replaced portfolio: %#v err=%v", savedPortfolio, err)
 	}
 }
+
+func TestWALIsBoundedAndCheckpointable(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "test.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	var autoCheckpoint, sizeLimit int
+	if err := store.db.QueryRow(`PRAGMA wal_autocheckpoint`).Scan(&autoCheckpoint); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.db.QueryRow(`PRAGMA journal_size_limit`).Scan(&sizeLimit); err != nil {
+		t.Fatal(err)
+	}
+	if autoCheckpoint != 256 || sizeLimit != walSizeLimit {
+		t.Fatalf("unexpected WAL bounds: autocheckpoint=%d sizeLimit=%d", autoCheckpoint, sizeLimit)
+	}
+	if err := store.checkpoint(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}

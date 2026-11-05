@@ -17,6 +17,8 @@ type Store struct {
 	db *sql.DB
 }
 
+const walSizeLimit = 1 << 20
+
 func Open(path string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
@@ -31,6 +33,10 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, err
 	}
+	if err := store.checkpoint(context.Background()); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	return store, nil
 }
 
@@ -40,6 +46,8 @@ func (s *Store) migrate(ctx context.Context) error {
 	statements := []string{
 		`PRAGMA journal_mode=WAL`,
 		`PRAGMA busy_timeout=5000`,
+		`PRAGMA wal_autocheckpoint=256`,
+		fmt.Sprintf(`PRAGMA journal_size_limit=%d`, walSizeLimit),
 		`CREATE TABLE IF NOT EXISTS latest_quotes (
 			instrument_id TEXT PRIMARY KEY,
 			payload BLOB NOT NULL,
@@ -79,6 +87,17 @@ func (s *Store) migrate(ctx context.Context) error {
 		if _, err := s.db.ExecContext(ctx, statement); err != nil {
 			return fmt.Errorf("sqlite migrate: %w", err)
 		}
+	}
+	return nil
+}
+
+func (s *Store) checkpoint(ctx context.Context) error {
+	var busy, logFrames, checkpointedFrames int
+	if err := s.db.QueryRowContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&busy, &logFrames, &checkpointedFrames); err != nil {
+		return fmt.Errorf("sqlite checkpoint: %w", err)
+	}
+	if busy != 0 {
+		return fmt.Errorf("sqlite checkpoint busy: %d of %d WAL frames checkpointed", checkpointedFrames, logFrames)
 	}
 	return nil
 }
@@ -296,6 +315,8 @@ func (s *Store) Prune(ctx context.Context, historyBefore, cacheBefore time.Time)
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM portfolio_snapshots WHERE captured_at < ?`, time.Now().AddDate(-5, 0, 0).UnixMilli()); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `DELETE FROM response_cache WHERE expires_at < ?`, cacheBefore.UnixMilli())
-	return err
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM response_cache WHERE expires_at < ?`, cacheBefore.UnixMilli()); err != nil {
+		return err
+	}
+	return s.checkpoint(ctx)
 }

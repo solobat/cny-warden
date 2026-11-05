@@ -62,6 +62,15 @@ func providerHTTPClient(timeout time.Duration) *http.Client {
 
 func (s *Service) StartBackground(ctx context.Context) {
 	go func() {
+		prune := func() {
+			pruneCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			if err := s.store.Prune(pruneCtx, time.Now().AddDate(-2, 0, 0), time.Now().Add(-7*24*time.Hour)); err != nil {
+				s.logger.Warn("cache retention failed", "error", err)
+			}
+		}
+
+		prune()
 		ticker := time.NewTicker(12 * time.Hour)
 		defer ticker.Stop()
 		for {
@@ -69,12 +78,7 @@ func (s *Service) StartBackground(ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				pruneCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-				err := s.store.Prune(pruneCtx, time.Now().AddDate(-2, 0, 0), time.Now().Add(-7*24*time.Hour))
-				cancel()
-				if err != nil {
-					s.logger.Warn("cache retention failed", "error", err)
-				}
+				prune()
 			}
 		}
 	}()
