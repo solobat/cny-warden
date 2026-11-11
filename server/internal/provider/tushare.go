@@ -167,7 +167,7 @@ func (p *Tushare) MarketUniverse(ctx context.Context) (domain.MarketUniverse, er
 	if err != nil {
 		return domain.MarketUniverse{}, err
 	}
-	_, daily, dailyErr := p.latestMarketRows(ctx, "daily", "ts_code,trade_date,pct_chg,amount")
+	daily, dailyErr := p.query(ctx, "daily", map[string]string{"trade_date": tradeDate}, marketDailyFields)
 	if dailyErr != nil {
 		daily = []map[string]any{}
 	}
@@ -212,6 +212,8 @@ func (p *Tushare) MarketUniverse(ctx context.Context) (domain.MarketUniverse, er
 		}
 		universe.Items = append(universe.Items, stock)
 	}
+	p.populateMarketLimits(ctx, &universe, daily)
+	p.populateMarketRegulation(ctx, &universe)
 	sort.Slice(universe.Items, func(i, j int) bool { return universe.Items[i].Code < universe.Items[j].Code })
 	return universe, nil
 }

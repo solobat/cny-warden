@@ -18,7 +18,7 @@ import (
 var dualMarketQualityPrompt string
 
 const (
-	marketUniverseCacheKey = "market:universe:v1"
+	marketUniverseCacheKey = "market:universe:v3"
 	marketScanCacheKey     = "market:scan:latest:v1"
 	marketMethodology      = "apply-shengjing-portfolio-method + analyze-zhangxinmin-financial-report"
 )
@@ -108,6 +108,7 @@ func (s *Service) MarketStocks(ctx context.Context, query MarketQuery, force boo
 	if end > total {
 		end = total
 	}
+	s.populateTodayLimits(ctx, items[start:end], force)
 	return domain.MarketPage{
 		Items: items[start:end], Total: total, Page: page, PageSize: pageSize,
 		TradeDate: universe.TradeDate, GeneratedAt: universe.GeneratedAt, RawCount: universe.RawCount,
@@ -727,4 +728,33 @@ func (s *Service) runMarketScanSchedule(ctx context.Context) {
 
 func marketScanSlotCompleted(lastRun, slot time.Time) bool {
 	return !lastRun.IsZero() && !lastRun.Before(slot)
+}
+
+func (s *Service) populateTodayLimits(ctx context.Context, items []domain.MarketStock, force bool) {
+	date := time.Now().In(time.FixedZone("Asia/Shanghai", 8*60*60)).Format("20060102")
+	key := "market:today-limits:" + date
+	var limits map[string]domain.MarketLimitDay
+	if !force {
+		if payload, found, _, err := s.store.GetCache(ctx, key, false); err == nil && found {
+			_ = json.Unmarshal(payload, &limits)
+		}
+	}
+	if limits == nil {
+		fetched, err := s.tushare.CurrentSessionLimits(ctx, date)
+		if err == nil {
+			limits = fetched
+			if len(limits) > 0 {
+				if payload, err := json.Marshal(limits); err == nil {
+					_ = s.store.PutCache(ctx, key, "tushare_stk_limit", payload, 10*time.Minute)
+				}
+			}
+		}
+	}
+	for i := range items {
+		day, found := limits[items[i].TSCode]
+		if !found {
+			day = domain.MarketLimitDay{TradeDate: date, Status: "unknown"}
+		}
+		items[i].TodayLimit = &day
+	}
 }

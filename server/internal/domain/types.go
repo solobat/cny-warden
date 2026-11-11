@@ -342,7 +342,38 @@ type FinancialReportAnalysis struct {
 	Disclaimer       string                   `json:"disclaimer"`
 }
 
+type MarketLimitDay struct {
+	TradeDate     string   `json:"tradeDate"`
+	UpLimit       *float64 `json:"upLimit,omitempty"`
+	DownLimit     *float64 `json:"downLimit,omitempty"`
+	UpPercent     *float64 `json:"upPercent,omitempty"`
+	DownPercent   *float64 `json:"downPercent,omitempty"`
+	ChangePercent *float64 `json:"changePercent,omitempty"`
+	Status        string   `json:"status"`
+}
+
+type MarketRegulationEvent struct {
+	Kind      string `json:"kind"`
+	Date      string `json:"date"`
+	EndDate   string `json:"endDate,omitempty"`
+	Reason    string `json:"reason"`
+	Period    string `json:"period,omitempty"`
+	SourceURL string `json:"sourceUrl"`
+}
+type MarketRegulation struct {
+	AsOf      string                  `json:"asOf"`
+	Since     string                  `json:"since"`
+	CheckedAt time.Time               `json:"checkedAt"`
+	Events    []MarketRegulationEvent `json:"events"`
+	Warnings  []string                `json:"warnings"`
+}
 type MarketStock struct {
+	TodayLimit *MarketLimitDay `json:"todayLimit,omitempty"`
+
+	Regulation *MarketRegulation `json:"regulation,omitempty"`
+
+	LimitHistory []MarketLimitDay `json:"limitHistory,omitempty"`
+
 	Code                   string               `json:"code"`
 	TSCode                 string               `json:"tsCode"`
 	Name                   string               `json:"name"`

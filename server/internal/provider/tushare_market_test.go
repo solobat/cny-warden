@@ -24,6 +24,10 @@ func TestTushareMarketUniverseFiltersSmallCapSTAndBeijing(t *testing.T) {
 			_, _ = w.Write([]byte(`{"code":0,"data":{"fields":["cal_date","is_open"],"items":[["20260806","1"]]}}`))
 		case "daily_basic":
 			_, _ = w.Write([]byte(`{"code":0,"data":{"fields":["ts_code","trade_date","close","turnover_rate","volume_ratio","pe_ttm","pb","ps_ttm","dv_ttm","total_mv","circ_mv"],"items":[["600001.SH","20260806",10,1,1,12,1.5,2,3,1500000,1200000],["000002.SZ","20260806",8,1,1,10,1,1,0,2000000,1800000],["300003.SZ","20260806",5,1,1,20,3,4,0,900000,800000],["830001.BJ","20260806",7,1,1,15,2,2,1,1500000,1300000]]}}`))
+		case "stk_shock", "stk_high_shock", "stk_alert", "suspend_d":
+			_, _ = w.Write([]byte(`{"code":0,"data":{"fields":[],"items":[]}}`))
+		case "stk_limit":
+			_, _ = w.Write([]byte(`{"code":0,"data":{"fields":["ts_code","trade_date","pre_close","up_limit","down_limit"],"items":[["600001.SH","20260806",10,11,9]]}}`))
 		case "daily":
 			_, _ = w.Write([]byte(`{"code":0,"data":{"fields":["ts_code","trade_date","pct_chg","amount"],"items":[["600001.SH","20260806",1.2,50000]]}}`))
 		default:

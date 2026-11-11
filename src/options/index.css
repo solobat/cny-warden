@@ -3562,3 +3562,80 @@ html.popup-document .popup-body {
     grid-column: auto;
   }
 }
+
+.market-limit-detail {
+  padding-bottom: 1.2rem;
+  margin-bottom: 1.2rem;
+  border-bottom: 1px solid var(--line-light);
+}
+.market-limit-detail h4 {
+  font-weight: 600;
+}
+.market-limit-detail p {
+  color: var(--ink-soft);
+  margin: 0.5rem 0;
+  font-size: 0.78rem;
+}
+.market-limit-days {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.market-limit-days article {
+  padding: 1rem;
+  border: 1px solid var(--line-light);
+}
+.market-limit-days header,
+.market-limit-days dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.market-limit-days header {
+  margin-bottom: 0.75rem;
+}
+.market-limit-days dt {
+  color: var(--ink-soft);
+}
+.market-limit-days dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.market-limit-note a {
+  text-decoration: underline;
+}
+@media (max-width: 900px) {
+  .market-limit-days {
+    grid-template-columns: 1fr;
+  }
+}
+
+.market-rating-row > td > .market-limit-detail {
+  padding: 1.2rem;
+  margin: 0;
+}
+.market-regulation-events {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+  list-style: none;
+  padding: 0;
+}
+.market-regulation-events li {
+  padding: 1rem;
+  border: 1px solid var(--line-light);
+}
+.market-regulation-events li > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.market-regulation-events a {
+  text-decoration: underline;
+  font-size: 0.75rem;
+}
+.market-regulation-detail .market-regulation-warning {
+  color: var(--ink);
+  font-weight: 600;
+}

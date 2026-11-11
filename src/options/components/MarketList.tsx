@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useConfigStore } from "../../store/configStore";
 import {
+  BackendMarketLimitDay,
   BackendMarketPage,
   BackendMarketScanStatus,
   BackendMarketStock,
@@ -400,8 +401,9 @@ export const MarketList: React.FC = () => {
               <th>评级</th>
               <th>标的</th>
               <th>板块 / 行业</th>
-              <th>最新价</th>
+              <th>收盘价</th>
               <th>涨跌</th>
+              <th>涨跌停 / 近三日</th>
               <th>总市值</th>
               <th>PE TTM</th>
               <th>PB</th>
@@ -503,6 +505,15 @@ const MarketRow: React.FC<{
         {stock.changePercent != null && stock.changePercent >= 0 ? "+" : ""}
         {number(stock.changePercent)}%
       </td>
+      <td className="market-limit-cell">
+        <strong>今日 {stock.todayLimit?.tradeDate || "待加载"}</strong>
+        <small>
+          涨 {number(stock.todayLimit?.upLimit)} / 跌{" "}
+          {number(stock.todayLimit?.downLimit)}
+        </small>
+        <small>{limitSummary(stock.limitHistory)}</small>
+        <small>{regulationSummary(stock)}</small>
+      </td>
       <td>{yi(stock.totalMarketValue)}</td>
       <td>{number(stock.peTtm)}</td>
       <td>{number(stock.pb)}</td>
@@ -522,7 +533,9 @@ const MarketRatingDetail: React.FC<{ stock: BackendMarketStock }> = ({
   const rating = stock.rating;
   return (
     <tr className="market-rating-row">
-      <td colSpan={11}>
+      <td colSpan={12}>
+        <MarketLimitDetail stock={stock} />
+        <MarketRegulationDetail stock={stock} />
         {stock.stateCapitalType && (
           <div className="market-state-capital-detail">
             <StateCapitalBadge stock={stock} />
@@ -670,3 +683,193 @@ const RatingList: React.FC<{ title: string; items: string[] }> = ({
     )}
   </section>
 );
+
+const limitLabels: Record<BackendMarketLimitDay["status"], string> = {
+  unknown: "数据待核验",
+  normal: "未触板",
+  up: "收盘涨停",
+  down: "收盘跌停",
+  one_price_up: "一字涨停",
+  one_price_down: "一字跌停",
+  opened_up: "涨停打开",
+  opened_down: "跌停打开",
+  both_touched: "涨跌停均触及",
+};
+const limitLabel = (day?: BackendMarketLimitDay) =>
+  limitLabels[day?.status || "unknown"];
+const limitSummary = (days?: BackendMarketLimitDay[]) => {
+  if (!days?.length) return "近三日记录未加载";
+  const known = (days || []).filter((day) => day.status !== "unknown");
+  const ups = known.filter((day) =>
+    ["up", "one_price_up"].includes(day.status),
+  ).length;
+  const downs = known.filter((day) =>
+    ["down", "one_price_down"].includes(day.status),
+  ).length;
+  return `近三日 ${ups} 涨停 / ${downs} 跌停${known.length < 3 ? ` · 仅 ${known.length}/3 日可核验` : ""}`;
+};
+const signedPercent = (value?: number) =>
+  value == null ? "—" : `${value >= 0 ? "+" : ""}${number(value)}%`;
+const MarketLimitDetail: React.FC<{ stock: BackendMarketStock }> = ({
+  stock,
+}) => (
+  <section className="market-limit-detail" aria-label="近三个交易日涨跌停记录">
+    <h4>今日涨跌停限制 · {stock.todayLimit?.tradeDate || "待加载"}</h4>
+    <p>
+      <strong className="up">
+        涨停 ¥{number(stock.todayLimit?.upLimit)}（
+        {signedPercent(stock.todayLimit?.upPercent)}）
+      </strong>{" "}
+      ·{" "}
+      <strong className="down">
+        跌停 ¥{number(stock.todayLimit?.downLimit)}（
+        {signedPercent(stock.todayLimit?.downPercent)}）
+      </strong>
+    </p>
+    {stock.todayLimit?.upLimit == null && (
+      <p>
+        今日限价尚未取得，可能尚未发布、非交易日或数据缺失；不会使用昨日限价代替。
+      </p>
+    )}
+    <h4>最近三个已收盘交易日</h4>
+    <p>
+      截至行情日 {stock.tradeDate} · 盘后数据 ·{" "}
+      {limitSummary(stock.limitHistory)}
+    </p>
+    {stock.limitHistory?.length ? (
+      <div className="market-limit-days">
+        {stock.limitHistory.map((day) => (
+          <article key={day.tradeDate}>
+            <header>
+              <time>{day.tradeDate}</time>
+              <strong>{limitLabel(day)}</strong>
+            </header>
+            <dl>
+              <div>
+                <dt>涨停价 / 相对昨收</dt>
+                <dd className="up">
+                  ¥{number(day.upLimit)} / {signedPercent(day.upPercent)}
+                </dd>
+              </div>
+              <div>
+                <dt>跌停价 / 相对昨收</dt>
+                <dd className="down">
+                  ¥{number(day.downLimit)} / {signedPercent(day.downPercent)}
+                </dd>
+              </div>
+              <div>
+                <dt>收盘涨跌幅</dt>
+                <dd>{signedPercent(day.changePercent)}</dd>
+              </div>
+            </dl>
+          </article>
+        ))}
+      </div>
+    ) : (
+      <p>涨跌停数据尚未加载，请同步行情；数据接口不可用时显示待核验。</p>
+    )}
+    <p className="market-limit-note">
+      <a
+        href="https://tushare.pro/document/2?doc_id=183"
+        target="_blank"
+        rel="noreferrer"
+      >
+        Tushare 每日涨跌停价格
+      </a>
+      ＋未复权日线；幅度由限价与昨收价计算，可能有价格取整差异。近三日按交易所交易日统计，含行情日。
+      缺失记录不代表无涨跌幅限制或未触板；停牌、新股及特殊交易情形需核验。三日封板次数不等同于异常波动认定。
+    </p>
+  </section>
+);
+
+const regulationKind: Record<string, string> = {
+  stk_shock: "异常波动公告",
+  stk_high_shock: "严重异常波动公告",
+  stk_alert: "交易所重点提示",
+  suspend_d: "停复牌记录",
+};
+const regulationSummary = (stock: BackendMarketStock) => {
+  const data = stock.regulation;
+  if (!data) return "异动 / 监管待加载";
+  const recentDates = new Set(stock.limitHistory?.map((day) => day.tradeDate));
+  const recent = data.events.filter(
+    (item) => item.kind === "stk_shock" && recentDates.has(item.date),
+  ).length;
+  const alerts = data.events.filter((item) => item.kind === "stk_alert").length;
+  return `近三日异动公告 ${recent} · 重点提示 ${alerts}${data.warnings.length ? " · 数据不全" : ""}`;
+};
+const MarketRegulationDetail: React.FC<{ stock: BackendMarketStock }> = ({
+  stock,
+}) => {
+  const data = stock.regulation;
+  return (
+    <section
+      className="market-limit-detail market-regulation-detail"
+      aria-label="异动公告与监管信息"
+    >
+      <h4>三日异动与监管信息</h4>
+      <p>
+        科创板、创业板的“三日 30%”指连续三个交易日收盘涨跌幅偏离值累计达到 ±30%
+        的异常波动条件。偏离值是个股每日涨跌幅减去对应基准指数每日涨跌幅，再累计；不是三天最多涨
+        30%，也不会自动把今日涨停价下调。
+      </p>
+      <p>
+        <a
+          href="https://edu.sse.com.cn/tib/qa/c/4761956.shtml"
+          target="_blank"
+          rel="noreferrer"
+        >
+          交易所规则说明
+        </a>{" "}
+        · 此处展示规则与已披露记录，尚未计算实时偏离值或异动触发价。
+      </p>
+      {!data ? (
+        <p>后端尚未返回监管记录，请更新后端并同步行情。</p>
+      ) : (
+        <>
+          <p>
+            {regulationSummary(stock)} · 公告查询 {data.since}—{data.asOf} ·
+            获取于 {dateTime(data.checkedAt)}
+          </p>
+          {data.warnings.map((warning) => (
+            <p className="market-regulation-warning" key={warning}>
+              {warning}
+            </p>
+          ))}
+          {data.events.length ? (
+            <ul className="market-regulation-events">
+              {data.events.map((item, index) => (
+                <li key={`${item.kind}-${item.date}-${index}`}>
+                  <div>
+                    <strong>{regulationKind[item.kind] || item.kind}</strong>
+                    <time>{item.date}</time>
+                  </div>
+                  <p>{item.reason || "具体原因待核验"}</p>
+                  {item.period && <p>数据源披露期间：{item.period}</p>}
+                  {item.kind === "stk_alert" && (
+                    <p>
+                      提示起始日 {item.date} · 参考截至日{" "}
+                      {item.endDate || "未披露"}（不代表自动解除监管）
+                    </p>
+                  )}
+                  <a href={item.sourceUrl} target="_blank" rel="noreferrer">
+                    数据来源与口径
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>
+              {data.warnings.length
+                ? "已获取的数据中未见相关记录，仍有来源未完成核验。"
+                : "查询区间内数据源未返回相关记录。"}
+            </p>
+          )}
+          <p>
+            三日异动展示交易所已披露记录及认定原因，不以连续涨停次数推断。重点提示与异常波动公告不等同于禁止交易；停复牌仅展示行情日记录。账户交易限制、盘中措施及更早开始的监管措施尚未覆盖，应以交易所和券商通知为准。
+          </p>
+        </>
+      )}
+    </section>
+  );
+};

@@ -326,7 +326,44 @@ export interface BackendMarketRating {
   generatedAt: string;
 }
 
+export interface BackendMarketLimitDay {
+  tradeDate: string;
+  upLimit?: number;
+  downLimit?: number;
+  upPercent?: number;
+  downPercent?: number;
+  changePercent?: number;
+  status:
+    | "unknown"
+    | "normal"
+    | "up"
+    | "down"
+    | "one_price_up"
+    | "one_price_down"
+    | "opened_up"
+    | "opened_down"
+    | "both_touched";
+}
+
+export interface BackendMarketRegulation {
+  asOf: string;
+  since: string;
+  checkedAt: string;
+  events: {
+    kind: string;
+    date: string;
+    endDate?: string;
+    reason: string;
+    period?: string;
+    sourceUrl: string;
+  }[];
+  warnings: string[];
+}
 export interface BackendMarketStock {
+  todayLimit?: BackendMarketLimitDay;
+  regulation?: BackendMarketRegulation;
+
+  limitHistory?: BackendMarketLimitDay[];
   code: string;
   tsCode: string;
   name: string;
