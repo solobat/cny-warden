@@ -10,13 +10,15 @@ import (
 func number(value float64) *float64 { return &value }
 
 func TestPortfolioAdviceCombinesValuationAndPosition(t *testing.T) {
+	now := time.Date(2026, 8, 5, 12, 0, 0, 0, time.Local)
 	state := domain.PortfolioState{
 		Revision: 7,
 		Investments: []domain.PortfolioHolding{
-			{ID: "high-over", Code: "600001", Name: "高估超配", Type: "stock", Industry: "行业一", Amount: 20, CurrentPrice: number(10), TargetPercentage: 20},
-			{ID: "low-under", Code: "600002", Name: "低估低配", Type: "stock", Industry: "行业二", Amount: 10, CurrentPrice: number(10), TargetPercentage: 30},
-			{ID: "high-under", Code: "600003", Name: "高估低配", Type: "stock", Industry: "行业三", Amount: 10, CurrentPrice: number(10), TargetPercentage: 30},
+			{ID: "high-over", Code: "600001", Name: "高估超配", Type: "stock", Industry: "行业一", Amount: 100, CurrentPrice: number(10), TargetPercentage: 5},
+			{ID: "low-under", Code: "600002", Name: "低估低配", Type: "stock", Industry: "行业二", Amount: 10, CurrentPrice: number(10), TargetPercentage: 4},
+			{ID: "high-under", Code: "600003", Name: "高估低配", Type: "stock", Industry: "行业三", Amount: 10, CurrentPrice: number(10), TargetPercentage: 4},
 			{ID: "no-target", Code: "600004", Name: "未设目标", Type: "stock", Industry: "行业四", Amount: 10, CurrentPrice: number(10)},
+			{ID: "cash", Type: "cash", Amount: 8700},
 		},
 	}
 	valuations := map[string]domain.ValuationAssessment{
@@ -25,7 +27,10 @@ func TestPortfolioAdviceCombinesValuationAndPosition(t *testing.T) {
 		"600003": {Code: "600003", Score: number(80), Zone: "high", SampleSize: 700},
 	}
 
-	result := PortfolioAdvice(state, valuations, nil, time.Date(2026, 8, 5, 12, 0, 0, 0, time.Local))
+	for index := range state.Investments {
+		state.Investments[index].LastUpdate = &now
+	}
+	result := PortfolioAdvice(state, valuations, nil, now)
 	byID := make(map[string]domain.PortfolioAdviceItem, len(result.Items))
 	for _, item := range result.Items {
 		byID[item.InvestmentID] = item
@@ -45,8 +50,8 @@ func TestPortfolioAdviceCombinesValuationAndPosition(t *testing.T) {
 	if byID["no-target"].Action != "set_target" {
 		t.Fatalf("expected target setup, got %#v", byID["no-target"])
 	}
-	if byID["high-over"].ReferenceAdjustmentQuantity >= 0 {
-		t.Fatalf("expected signed reduction quantity, got %v", byID["high-over"].ReferenceAdjustmentQuantity)
+	if byID["high-over"].TargetGapValue == nil || *byID["high-over"].TargetGapValue >= 0 || byID["high-over"].ReferenceAdjustmentQuantity != 0 {
+		t.Fatalf("expected target gap, not an executable reduction quantity: %#v", byID["high-over"])
 	}
 	if result.Summary.ValuationCoverage != 75 {
 		t.Fatalf("unexpected coverage: %v", result.Summary.ValuationCoverage)
@@ -68,8 +73,8 @@ func TestPortfolioAdviceDoesNotTreatMissingDataAsUndervalued(t *testing.T) {
 	if byID["missing-price"].PositionState != "unpriced" || byID["missing-price"].Action == "add" {
 		t.Fatalf("missing price must not become a buy signal: %#v", byID["missing-price"])
 	}
-	if byID["priced"].Valuation != nil || byID["priced"].Confidence != "medium" {
-		t.Fatalf("missing valuation should keep position-only confidence: %#v", byID["priced"])
+	if byID["priced"].Valuation != nil || byID["priced"].Confidence != "low" || byID["priced"].ActualWeight != 0 || byID["priced"].TargetGapValue != nil || byID["priced"].Action == "reduce" {
+		t.Fatalf("incomplete denominator must suppress exact weights and amounts: %#v", byID["priced"])
 	}
 }
 

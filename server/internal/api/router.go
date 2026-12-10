@@ -50,12 +50,30 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	if strings.HasPrefix(req.URL.Path, "/api/v1/market") {
 		requestTimeout = 90 * time.Second
 	}
+	if req.URL.Path == "/api/v1/notifications/premarket/preview" {
+		requestTimeout = 3 * time.Minute
+	}
 	ctx, cancel := context.WithTimeout(req.Context(), requestTimeout)
 	defer cancel()
 
 	switch {
 	case req.Method == http.MethodGet && req.URL.Path == "/healthz":
 		writeJSON(w, http.StatusOK, r.service.Health(ctx))
+	case req.Method == http.MethodGet && req.URL.Path == "/api/v1/notifications/premarket":
+		writeJSON(w, http.StatusOK, r.service.PremarketStatus(ctx))
+	case req.Method == http.MethodGet && req.URL.Path == "/api/v1/notifications/premarket/preview":
+		preview, err := r.service.PremarketPreview(ctx)
+		if err != nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "盘前预览数据不可用"})
+			return
+		}
+		writeJSON(w, http.StatusOK, preview)
+	case req.Method == http.MethodPost && req.URL.Path == "/api/v1/notifications/premarket/test":
+		if err := r.service.TestPremarketBark(ctx); err != nil {
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]bool{"accepted": true})
 	case req.Method == http.MethodPost && req.URL.Path == "/api/v1/quotes":
 		r.handleQuotes(w, req.WithContext(ctx))
 	case req.Method == http.MethodGet && req.URL.Path == "/api/v1/search":

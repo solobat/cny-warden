@@ -9,9 +9,11 @@ import (
 
 func TestNormalizeAIOutputKeepsBackendAmountsAndDowngradesUnsafeAdd(t *testing.T) {
 	advice := domain.PortfolioAdvice{
+		Summary:     domain.PortfolioAdviceSummary{PricesReady: true},
 		Methodology: domain.PortfolioAdviceMethodology{IndustryHardLimit: 25},
 		Items: []domain.PortfolioAdviceItem{{
 			InvestmentID:             "holding-1",
+			AssetType:                "stock",
 			Code:                     "600000",
 			Name:                     "测试股票",
 			Industry:                 "银行",
@@ -49,8 +51,8 @@ func TestNormalizeAIOutputKeepsBackendAmountsAndDowngradesUnsafeAdd(t *testing.T
 	if item.Action != "research" || item.ActionLabel != "研究候选" {
 		t.Fatalf("unsafe add should be downgraded: %#v", item)
 	}
-	if item.ReferenceValue != 30000 {
-		t.Fatalf("reference amount must come from deterministic engine: %#v", item)
+	if item.ReferenceValue != 0 || item.ResearchBudget != 0 {
+		t.Fatalf("legacy target gap must not become a trading amount: %#v", item)
 	}
 }
 
@@ -65,6 +67,7 @@ func TestNormalizeAIOutputCannotWeakenHighValuationGuard(t *testing.T) {
 	advice := domain.PortfolioAdvice{
 		Items: []domain.PortfolioAdviceItem{{
 			InvestmentID: "holding-1",
+			AssetType:    "stock",
 			Action:       "watch",
 			Valuation:    &domain.ValuationAssessment{Zone: "high"},
 		}},

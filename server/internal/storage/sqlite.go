@@ -47,6 +47,10 @@ func (s *Store) migrate(ctx context.Context) error {
 		`PRAGMA journal_mode=WAL`,
 		`PRAGMA busy_timeout=5000`,
 		`PRAGMA wal_autocheckpoint=256`,
+		`CREATE TABLE IF NOT EXISTS premarket_runs (
+			trade_date TEXT PRIMARY KEY, status TEXT NOT NULL, attempts INTEGER NOT NULL,
+			updated_at INTEGER NOT NULL, payload BLOB NOT NULL
+		)`,
 		fmt.Sprintf(`PRAGMA journal_size_limit=%d`, walSizeLimit),
 		`CREATE TABLE IF NOT EXISTS latest_quotes (
 			instrument_id TEXT PRIMARY KEY,

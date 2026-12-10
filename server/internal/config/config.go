@@ -42,6 +42,10 @@ type Config struct {
 	MarketOutputPrice float64
 	MaxConcurrency    int
 	LogLevel          slog.Level
+	PremarketEnabled  bool
+	PremarketHour     int
+	PremarketMinute   int
+	BarkPlansPath     string
 }
 
 func Load() Config {
@@ -79,6 +83,10 @@ func Load() Config {
 		MarketOutputPrice: floatEnv("CNY_WARDEN_DEEPSEEK_OUTPUT_CNY_PER_MILLION", 2),
 		MaxConcurrency:    intEnv("CNY_WARDEN_MAX_CONCURRENCY", 4),
 		LogLevel:          levelEnv("CNY_WARDEN_LOG_LEVEL", slog.LevelInfo),
+		PremarketEnabled:  boolEnv("CNY_WARDEN_PREMARKET_ENABLED", false),
+		PremarketHour:     rangedIntEnv("CNY_WARDEN_PREMARKET_HOUR", 9, 0, 9),
+		PremarketMinute:   rangedIntEnv("CNY_WARDEN_PREMARKET_MINUTE", 10, 0, 59),
+		BarkPlansPath:     strings.TrimSpace(os.Getenv("CNY_WARDEN_BARK_PLANS_PATH")),
 	}
 }
 

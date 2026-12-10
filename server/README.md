@@ -61,6 +61,22 @@ DeepSeek 在确定性组合建议之上进行第二层复核。后端为全部�
 
 ## API
 
+### 交易日盘前 Bark 通知
+
+设置 `CNY_WARDEN_PREMARKET_ENABLED=true` 和 `CNY_WARDEN_BARK_PLANS_PATH` 后，由 Go 后端每天北京时间 **09:10** 开始准备盘前通知。时间可用 `CNY_WARDEN_PREMARKET_HOUR/MINUTE` 调整，但必须早于 09:25。后端读取 market-platform 的 `attention-timely` / `bark-attention-timely` 预案，只发送 Bark P1 `timeSensitive`，沿用设备、铃声和分组；不修改上游预案，也不路由至其他通知通道。密钥不写入日志或 API。
+
+Tushare `trade_cal` 确认交易日及前一交易日，缓存 24 小时；休市不发送，日历缺失不按工作日猜测。盘前独立拉取持仓行情、估值，使用凌晨任务的质地复核并重新执行现金/集中度/估值限制，加仓候选额外刷新公告。没有候选也会发送持有或暂缓结论。过期研究、行情缺失、新公告待核验均不会生成加仓操作；长假后仍受现有 72 小时行情门槛约束。盘前不启动新的 DeepSeek 长任务，不改持仓、目标或现金，不自动下单；未入账的追加资金不计入额度。
+
+SQLite `premarket_runs` 保存每日结果和发送状态。09:10–09:25 内启动可补发，09:25 后不补发。明确失败最多尝试 4 次、间隔至少 2 分钟；已获 Bark 接受的日期不重发。网络超时、未知响应或发送中崩溃可能已经被 Bark 接受，因此记录 `unknown` / `sending` 并停止自动重发，无法保证恰好一次送达。`sent` 只表示 Bark 接口接受，不证明手机展示。电脑需在盘前开机联网、PM2 服务保持运行；本功能不会唤醒休眠机器。
+
+- `GET /api/v1/notifications/premarket`：配置健康状态、今日持久化结果（不含密钥）。
+- `GET /api/v1/notifications/premarket/preview`：按当前数据预览，不发送、不占用每日去重记录。
+- `POST /api/v1/notifications/premarket/test`：显式发送一条 P1 接入测试，不包含操作建议，不占用每日去重记录。
+
+协议依据：[Bark 请求参数](https://github.com/Finb/Bark/blob/master/docs/params.md)、[Tushare 交易日历](https://tushare.pro/document/2?doc_id=26)。
+
+### 业务接口
+
 - `GET /healthz`
 - `POST /api/v1/quotes`
 - `GET /api/v1/search?q=茅台`

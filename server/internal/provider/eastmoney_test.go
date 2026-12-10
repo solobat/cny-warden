@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -62,12 +63,13 @@ func TestEastMoneyFundQuote(t *testing.T) {
 }
 
 func TestEastMoneyBatchAnnouncementsPreserveSecurityEvidence(t *testing.T) {
+	noticeDate := time.Now().AddDate(0, 0, -1).Format(time.DateOnly)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if got := r.URL.Query().Get("stock_list"); got != "000333,600519" {
 			t.Fatalf("unexpected stock list: %s", got)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"success":1,"data":{"list":[{"art_code":"AN1","codes":[{"stock_code":"000333"}],"notice_date":"2026-08-05 00:00:00","title":"回购进展公告","columns":[{"column_name":"回购"}]}]}}`))
+		_, _ = fmt.Fprintf(w, `{"success":1,"data":{"list":[{"art_code":"AN1","codes":[{"stock_code":"000333"}],"notice_date":"%s 00:00:00","title":"回购进展公告","columns":[{"column_name":"回购"}]}]}}`, noticeDate)
 	}))
 	defer server.Close()
 	provider := NewEastMoney(server.Client())

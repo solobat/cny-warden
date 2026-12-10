@@ -18,6 +18,10 @@ const (
 	targetToleranceRatio = 0.35
 	industrySoftLimit    = 20.0
 	industryHardLimit    = 25.0
+	singleStockAddLimit  = 5.0
+	singleStockHardLimit = 8.0
+	cashReserveWeight    = 15.0
+	feeBufferRate        = 0.003
 )
 
 // PortfolioAdvice combines the user's target allocation with relative
@@ -30,7 +34,11 @@ func PortfolioAdvice(state domain.PortfolioState, valuations map[string]domain.V
 		Items:             make([]domain.PortfolioAdviceItem, 0, len(state.Investments)),
 		Warnings:          []string{},
 		Methodology: domain.PortfolioAdviceMethodology{
-			Version:                 "shengjing-combination-v1",
+			Version:                 "stock-cash-guard-v2",
+			SingleStockAddLimit:     singleStockAddLimit,
+			SingleStockHardLimit:    singleStockHardLimit,
+			CashReserveWeight:       cashReserveWeight,
+			FeeBufferRate:           feeBufferRate,
 			LowValuationCutoff:      lowValuationCutoff,
 			HighValuationCutoff:     highValuationCutoff,
 			MinimumTolerance:        minimumTolerance,
@@ -50,13 +58,34 @@ func PortfolioAdvice(state domain.PortfolioState, valuations map[string]domain.V
 	industryValues := make(map[string]float64)
 	stockCount := 0
 	valuedStockCount := 0
+	pricesComplete, pricesFresh := true, true
+	cashTarget := 0.0
+	seen := map[string]bool{}
+	securityValues := map[string]float64{}
 	for _, holding := range state.Investments {
 		price, ok := holdingPrice(holding)
+		if seen[holding.ID] || holding.ID == "" || !finite(holding.Amount) || holding.Amount < 0 || !finite(holding.TargetPercentage) || holding.TargetPercentage < 0 || holding.TargetPercentage > 100 {
+			pricesComplete = false
+		}
+		seen[holding.ID] = true
+		if holding.Amount != 0 && !ok {
+			pricesComplete = false
+		}
+		if holding.Amount != 0 && !priceFresh(holding, now) {
+			pricesFresh = false
+		}
 		if ok {
 			values[holding.ID] = price * holding.Amount
 			priced[holding.ID] = true
 			result.Summary.TotalValue += values[holding.ID]
 			industryValues[industryFor(holding)] += values[holding.ID]
+			if holding.Type == "stock" {
+				securityValues[domain.NormalizeCode(holding.Code)] += values[holding.ID]
+			}
+			if holding.Type == "cash" {
+				result.Summary.CashBalance += values[holding.ID]
+				cashTarget += holding.TargetPercentage
+			}
 		}
 		result.Summary.TargetWeightTotal += holding.TargetPercentage
 		if holding.Type == "stock" {
@@ -66,6 +95,17 @@ func PortfolioAdvice(state domain.PortfolioState, valuations map[string]domain.V
 			}
 		}
 	}
+	result.Summary.PricesReady = pricesComplete && pricesFresh && result.Summary.TotalValue > 0
+	result.Summary.CashReserve = result.Summary.TotalValue * math.Max(cashReserveWeight, cashTarget) / 100
+	if result.Summary.PricesReady {
+		result.Summary.AvailableCash = math.Max(0, result.Summary.CashBalance-result.Summary.CashReserve)
+	}
+	result.Warnings = append(result.Warnings, "仅新增股票；存量基金不生成加仓额度。现金仅取账本现金资产，账户外资金和预计卖出款不计入。", "研究额度共用现金预算，保留至少 15% 现金并预留 0.3% 费用缓冲；尚未核验冻结资金、交易单位和成交条件，不是下单指令。")
+	if !pricesComplete {
+		result.Warnings = append(result.Warnings, "存在缺价、无效数值或重复持仓标识，组合分母不完整：暂停仓位指令与金额计算。")
+	} else if !pricesFresh {
+		result.Warnings = append(result.Warnings, "行情过期或日期未核验：仅展示历史仓位风险，暂停金额计算。行情需无过期标记且更新不超过 72 小时；长假需重新核验。")
+	}
 	if stockCount > 0 {
 		result.Summary.ValuationCoverage = float64(valuedStockCount) / float64(stockCount) * 100
 	}
@@ -73,7 +113,7 @@ func PortfolioAdvice(state domain.PortfolioState, valuations map[string]domain.V
 		result.Warnings = append(result.Warnings, "当前没有可用价格，暂时无法计算持仓权重。")
 	}
 	if result.Summary.TargetWeightTotal > 0 && math.Abs(result.Summary.TargetWeightTotal-100) > 1 {
-		result.Warnings = append(result.Warnings, fmt.Sprintf("目标仓位合计 %.1f%%，与 100%% 相差较大，调仓金额仅作比例参考。", result.Summary.TargetWeightTotal))
+		result.Warnings = append(result.Warnings, fmt.Sprintf("目标仓位合计 %.1f%%，与 100%% 相差较大，请复核目标口径；目标差额不等于交易金额。", result.Summary.TargetWeightTotal))
 	}
 	if len(valuationErrors) > 0 {
 		codes := make([]string, 0, len(valuationErrors))
@@ -93,7 +133,12 @@ func PortfolioAdvice(state domain.PortfolioState, valuations map[string]domain.V
 	}
 
 	for _, holding := range state.Investments {
-		item := analyzeHolding(holding, values[holding.ID], priced[holding.ID], result.Summary.TotalValue, industryWeights[industryFor(holding)], valuations)
+		securityWeight := 0.0
+		if result.Summary.TotalValue > 0 {
+			securityWeight = securityValues[domain.NormalizeCode(holding.Code)] / result.Summary.TotalValue * 100
+		}
+		item := analyzeHolding(holding, values[holding.ID], priced[holding.ID], result.Summary.TotalValue, industryWeights[industryFor(holding)], securityWeight, valuations)
+		applyDataAndBuyGuards(&item, holding, result.Summary, pricesComplete, now)
 		result.Items = append(result.Items, item)
 		switch item.Action {
 		case "add":
@@ -126,7 +171,7 @@ func PortfolioAdvice(state domain.PortfolioState, valuations map[string]domain.V
 	return result
 }
 
-func analyzeHolding(holding domain.PortfolioHolding, marketValue float64, hasPrice bool, totalValue, industryWeight float64, valuations map[string]domain.ValuationAssessment) domain.PortfolioAdviceItem {
+func analyzeHolding(holding domain.PortfolioHolding, marketValue float64, hasPrice bool, totalValue, industryWeight, securityWeight float64, valuations map[string]domain.ValuationAssessment) domain.PortfolioAdviceItem {
 	item := domain.PortfolioAdviceItem{
 		InvestmentID:      holding.ID,
 		Code:              holding.Code,
@@ -147,7 +192,6 @@ func analyzeHolding(holding domain.PortfolioHolding, marketValue float64, hasPri
 	}
 	if holding.Type != "stock" {
 		item.FundamentalStatus = "not_applicable"
-		item.EvidenceGaps = append(item.EvidenceGaps, "基金或指数策略的长期有效性与跟踪质量")
 	}
 	if totalValue > 0 {
 		item.ActualWeight = marketValue / totalValue * 100
@@ -166,6 +210,18 @@ func analyzeHolding(holding domain.PortfolioHolding, marketValue float64, hasPri
 		item.ActionLabel = "补充行情"
 		item.Urgency = "data"
 		item.Rationale = append(item.Rationale, "当前价格缺失，市值和持仓占比不可靠。")
+		return item
+	}
+	if holding.Type == "cash" {
+		item.PositionState = "balanced"
+		setAction(&item, "hold", "保留待投资金", "low", 3)
+		item.Rationale = append(item.Rationale, "现金用于保留资金和后续股票研究额度，不作为证券补仓对象。")
+		return item
+	}
+	if holding.Type == "stock" && securityWeight > singleStockHardLimit {
+		item.PositionState = "overweight"
+		setAction(&item, "reduce", "复核集中风险", "high", 0)
+		item.Rationale = append(item.Rationale, fmt.Sprintf("同一股票合计占比 %.1f%%，超过固定 %.0f%% 上限；目标仓位不能放宽此限制。", securityWeight, singleStockHardLimit))
 		return item
 	}
 	if holding.TargetPercentage <= 0 {
@@ -202,8 +258,7 @@ func analyzeHolding(holding domain.PortfolioHolding, marketValue float64, hasPri
 		}
 	}
 
-	hardSingleLimit := math.Max(10, item.TargetWeight*2)
-	hardConcentration := item.ActualWeight > hardSingleLimit || item.IndustryWeight > industryHardLimit
+	hardConcentration := item.IndustryWeight > industryHardLimit
 	switch item.PositionState {
 	case "overweight":
 		if zone == "high" {
@@ -224,7 +279,7 @@ func analyzeHolding(holding domain.PortfolioHolding, marketValue float64, hasPri
 			setAction(&item, "hold", "行业超限不加", "high", 1)
 			item.Rationale = append(item.Rationale, "标的虽低配，但所属行业已经触及硬上限，不能继续增加相关风险。")
 		} else if zone == "low" {
-			setAction(&item, "research", "复核后分批加仓", "medium", 1)
+			setAction(&item, "research", "补仓研究候选", "medium", 1)
 			item.Rationale = append(item.Rationale, "低估与低配同时出现，但公司质地证据尚未结构化验证，先进入补仓研究清单。")
 		} else if zone == "high" {
 			setAction(&item, "watch", "等待回落", "medium", 2)
@@ -249,14 +304,77 @@ func analyzeHolding(holding domain.PortfolioHolding, marketValue float64, hasPri
 		}
 	}
 
-	if item.Action == "add" || item.Action == "reduce" || item.Action == "research" {
-		item.ReferenceAdjustmentValue = totalValue*item.TargetWeight/100 - item.MarketValue
-		if price, ok := holdingPrice(holding); ok {
-			item.ReferenceAdjustmentQuantity = roundQuantity(item.ReferenceAdjustmentValue/price, holding.Type)
-		}
-	}
 	item.Confidence = confidenceFor(holding, item.Valuation, item.FundamentalStatus)
 	return item
+}
+
+// BuyEligible is only a mechanical screen. Quality evidence and the shared
+// portfolio budget are checked later, after all security reviews are collected.
+func applyDataAndBuyGuards(item *domain.PortfolioAdviceItem, holding domain.PortfolioHolding, summary domain.PortfolioAdviceSummary, complete bool, now time.Time) {
+	item.BuyBlockedReasons = []string{}
+	item.WeightsReliable = summary.PricesReady
+	if !complete {
+		item.ActualWeight, item.IndustryWeight, item.WeightDrift = 0, 0, 0
+		item.PositionState = "unpriced"
+		setAction(item, "watch", "补齐组合行情", "data", 0)
+		item.Rationale = []string{"组合存在缺价或无效持仓，不能用局部市值计算完整仓位。"}
+	}
+	if !summary.PricesReady {
+		item.Confidence = "low"
+		item.BuyBlockedReasons = append(item.BuyBlockedReasons, "组合行情不完整、过期或日期未核验")
+	}
+	if summary.PricesReady && holding.TargetPercentage > 0 && holding.Type != "cash" {
+		gap := summary.TotalValue*holding.TargetPercentage/100 - item.MarketValue
+		item.TargetGapValue = &gap
+	}
+	if holding.Type != "stock" {
+		item.BuyBlockedReasons = append(item.BuyBlockedReasons, "只新增股票，非股票资产不加仓")
+		if item.Action == "research" || item.Action == "add" {
+			setAction(item, "hold", "存量过渡，不再新增", "low", 3)
+		}
+	}
+	if item.PositionState != "underweight" || holding.TargetPercentage <= 0 {
+		item.BuyBlockedReasons = append(item.BuyBlockedReasons, "未设置有效目标或未低于目标容忍带")
+	}
+	if item.ActualWeight >= singleStockAddLimit || item.IndustryWeight >= industryHardLimit {
+		item.BuyBlockedReasons = append(item.BuyBlockedReasons, "单股或行业已达到新增仓位上限")
+	}
+	if strings.TrimSpace(holding.Industry) == "" && strings.TrimSpace(holding.Sector) == "" {
+		item.BuyBlockedReasons = append(item.BuyBlockedReasons, "缺少行业分类，无法核验集中度")
+	}
+	if !valuationReady(item.Valuation, now) {
+		item.BuyBlockedReasons = append(item.BuyBlockedReasons, "估值日期、样本或 PE/PB 双低分位条件未通过；历史分位不等于内在价值")
+	}
+	if summary.AvailableCash <= 0 {
+		item.BuyBlockedReasons = append(item.BuyBlockedReasons, "扣除现金保留额后没有已记录的可用现金")
+	}
+	if !priceFresh(holding, now) {
+		item.BuyBlockedReasons = append(item.BuyBlockedReasons, "当前标的行情不可用或日期未核验")
+	}
+	item.BuyEligible = len(item.BuyBlockedReasons) == 0
+}
+
+func priceFresh(holding domain.PortfolioHolding, now time.Time) bool {
+	if _, ok := holdingPrice(holding); !ok {
+		return false
+	}
+	if holding.Type == "cash" {
+		return true
+	}
+	return !holding.PriceStale && holding.LastUpdate != nil && !holding.LastUpdate.After(now.Add(5*time.Minute)) && now.Sub(*holding.LastUpdate) <= 72*time.Hour
+}
+
+func valuationReady(v *domain.ValuationAssessment, now time.Time) bool {
+	if v == nil || v.Zone != "low" || v.SampleSize < 120 || v.Warning != "" || v.PEPercentile == nil || v.PBPercentile == nil {
+		return false
+	}
+	for _, percentile := range []*float64{v.PEPercentile, v.PBPercentile, v.Score} {
+		if percentile == nil || !finite(*percentile) || *percentile < 0 || *percentile > lowValuationCutoff {
+			return false
+		}
+	}
+	date, err := time.ParseInLocation("20060102", strings.ReplaceAll(v.TradeDate, "-", ""), now.Location())
+	return err == nil && !date.After(now) && now.Sub(date) <= 10*24*time.Hour && !v.UpdatedAt.IsZero() && !v.UpdatedAt.After(now.Add(5*time.Minute)) && now.Sub(v.UpdatedAt) <= 72*time.Hour
 }
 
 func setAction(item *domain.PortfolioAdviceItem, action, label, urgency string, priority int) {
@@ -267,10 +385,13 @@ func setAction(item *domain.PortfolioAdviceItem, action, label, urgency string, 
 }
 
 func holdingPrice(holding domain.PortfolioHolding) (float64, bool) {
+	if !finite(holding.Amount) || holding.Amount < 0 {
+		return 0, false
+	}
 	if holding.Type == "cash" {
 		return 1, true
 	}
-	if holding.CurrentPrice == nil || *holding.CurrentPrice <= 0 || holding.Amount < 0 {
+	if holding.CurrentPrice == nil || !finite(*holding.CurrentPrice) || *holding.CurrentPrice <= 0 || !finite(*holding.CurrentPrice*holding.Amount) {
 		return 0, false
 	}
 	return *holding.CurrentPrice, true
@@ -281,9 +402,7 @@ func toleranceFor(target float64) float64 {
 	return math.Round(value*10) / 10
 }
 
-func roundQuantity(quantity float64, _ string) float64 {
-	return math.Round(quantity)
-}
+func finite(value float64) bool { return !math.IsNaN(value) && !math.IsInf(value, 0) }
 
 func confidenceFor(holding domain.PortfolioHolding, valuation *domain.ValuationAssessment, fundamentalStatus string) string {
 	if holding.PriceStale {

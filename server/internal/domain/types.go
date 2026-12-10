@@ -108,6 +108,10 @@ type PortfolioAdviceItem struct {
 	Urgency                     string               `json:"urgency"`
 	Confidence                  string               `json:"confidence"`
 	FundamentalStatus           string               `json:"fundamentalStatus"`
+	TargetGapValue              *float64             `json:"targetGapValue"`
+	BuyEligible                 bool                 `json:"buyEligible"`
+	BuyBlockedReasons           []string             `json:"buyBlockedReasons"`
+	WeightsReliable             bool                 `json:"weightsReliable"`
 	ReferenceAdjustmentValue    float64              `json:"referenceAdjustmentValue"`
 	ReferenceAdjustmentQuantity float64              `json:"referenceAdjustmentQuantity"`
 	Rationale                   []string             `json:"rationale"`
@@ -116,6 +120,10 @@ type PortfolioAdviceItem struct {
 }
 
 type PortfolioAdviceSummary struct {
+	PricesReady               bool    `json:"pricesReady"`
+	CashBalance               float64 `json:"cashBalance"`
+	CashReserve               float64 `json:"cashReserve"`
+	AvailableCash             float64 `json:"availableCash"`
 	TotalValue                float64 `json:"totalValue"`
 	TargetWeightTotal         float64 `json:"targetWeightTotal"`
 	ValuationCoverage         float64 `json:"valuationCoverage"`
@@ -129,6 +137,10 @@ type PortfolioAdviceSummary struct {
 }
 
 type PortfolioAdviceMethodology struct {
+	SingleStockAddLimit     float64 `json:"singleStockAddLimit"`
+	SingleStockHardLimit    float64 `json:"singleStockHardLimit"`
+	CashReserveWeight       float64 `json:"cashReserveWeight"`
+	FeeBufferRate           float64 `json:"feeBufferRate"`
 	Version                 string  `json:"version"`
 	LowValuationCutoff      float64 `json:"lowValuationCutoff"`
 	HighValuationCutoff     float64 `json:"highValuationCutoff"`
@@ -153,25 +165,30 @@ type PortfolioAdvice struct {
 }
 
 type PortfolioAIItem struct {
-	InvestmentID    string             `json:"investmentId"`
-	Code            string             `json:"code"`
-	Name            string             `json:"name"`
-	Action          string             `json:"action"`
-	ActionLabel     string             `json:"actionLabel"`
-	ThesisStatus    string             `json:"thesisStatus"`
-	QualityRating   string             `json:"qualityRating"`
-	QualitySummary  string             `json:"qualitySummary"`
-	Dimensions      []QualityDimension `json:"dimensions"`
-	Confidence      string             `json:"confidence"`
-	ActualWeight    float64            `json:"actualWeight"`
-	TargetWeight    float64            `json:"targetWeight"`
-	Industry        string             `json:"industry,omitempty"`
-	IndustryWeight  float64            `json:"industryWeight"`
-	ValuationZone   string             `json:"valuationZone"`
-	ReferenceValue  float64            `json:"referenceAdjustmentValue"`
-	Rationale       []string           `json:"rationale"`
-	MissingEvidence []string           `json:"missingEvidence"`
-	ReviewTrigger   string             `json:"reviewTrigger"`
+	InvestmentID       string             `json:"investmentId"`
+	Code               string             `json:"code"`
+	Name               string             `json:"name"`
+	Action             string             `json:"action"`
+	ActionLabel        string             `json:"actionLabel"`
+	ThesisStatus       string             `json:"thesisStatus"`
+	QualityRating      string             `json:"qualityRating"`
+	QualitySummary     string             `json:"qualitySummary"`
+	Dimensions         []QualityDimension `json:"dimensions"`
+	EvidenceConfidence string             `json:"evidenceConfidence,omitempty"`
+	Confidence         string             `json:"confidence"`
+	ActualWeight       float64            `json:"actualWeight"`
+	TargetWeight       float64            `json:"targetWeight"`
+	Industry           string             `json:"industry,omitempty"`
+	IndustryWeight     float64            `json:"industryWeight"`
+	ValuationZone      string             `json:"valuationZone"`
+	ReferenceValue     float64            `json:"referenceAdjustmentValue"`
+	TargetGapValue     *float64           `json:"targetGapValue"`
+	ResearchBudget     float64            `json:"researchBudget"`
+	DecisionReasons    []string           `json:"decisionReasons"`
+	WeightsReliable    bool               `json:"weightsReliable"`
+	Rationale          []string           `json:"rationale"`
+	MissingEvidence    []string           `json:"missingEvidence"`
+	ReviewTrigger      string             `json:"reviewTrigger"`
 }
 
 type QualityDimension struct {
@@ -194,6 +211,7 @@ type QualityEvidence struct {
 }
 
 type PortfolioAIAnalysis struct {
+	DecisionAsOf          time.Time         `json:"decisionAsOf"`
 	GeneratedAt           time.Time         `json:"generatedAt"`
 	PortfolioRevision     int64             `json:"portfolioRevision"`
 	Provider              string            `json:"provider"`

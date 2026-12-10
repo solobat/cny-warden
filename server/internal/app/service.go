@@ -61,6 +61,9 @@ func providerHTTPClient(timeout time.Duration) *http.Client {
 }
 
 func (s *Service) StartBackground(ctx context.Context) {
+	if s.cfg.PremarketEnabled {
+		go s.runPremarketSchedule(ctx)
+	}
 	go func() {
 		prune := func() {
 			pruneCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -102,6 +105,7 @@ func (s *Service) Health(ctx context.Context) map[string]any {
 		"aiDailyEnabled": s.cfg.AIDailyEnabled && s.deepseek.Enabled(),
 		"aiNextRun":      nextRun, "aiLastRun": lastRun, "aiLastError": lastError,
 		"marketScan": s.MarketScanStatus(ctx),
+		"premarket":  s.PremarketStatus(ctx),
 		"error":      errorText(err),
 	}
 }
@@ -523,6 +527,10 @@ func (s *Service) PortfolioAdvice(ctx context.Context, force bool) (domain.Portf
 	if err != nil {
 		return domain.PortfolioAdvice{}, err
 	}
+	return s.portfolioAdviceForState(ctx, state, force), nil
+}
+
+func (s *Service) portfolioAdviceForState(ctx context.Context, state domain.PortfolioState, force bool) domain.PortfolioAdvice {
 	codes := make([]string, 0, len(state.Investments))
 	for _, holding := range state.Investments {
 		if holding.Type == "stock" && domain.NormalizeCode(holding.Code) != "" {
@@ -534,7 +542,27 @@ func (s *Service) PortfolioAdvice(ctx context.Context, force bool) (domain.Portf
 	for _, item := range valuations {
 		byCode[domain.NormalizeCode(item.Code)] = item
 	}
-	return portfolioanalysis.PortfolioAdvice(state, byCode, valuationErrors, time.Now()), nil
+	return portfolioanalysis.PortfolioAdvice(state, byCode, valuationErrors, time.Now())
+}
+
+// Reading an AI cache must stay local and must not reuse cached trading amounts.
+func (s *Service) cachedPortfolioAdvice(ctx context.Context, state domain.PortfolioState) domain.PortfolioAdvice {
+	byCode := map[string]domain.ValuationAssessment{}
+	for _, holding := range state.Investments {
+		if holding.Type != "stock" {
+			continue
+		}
+		code := domain.NormalizeCode(holding.Code)
+		payload, found, expired, err := s.store.GetCache(ctx, "valuation:"+code, true)
+		var valuation domain.ValuationAssessment
+		if err == nil && found && json.Unmarshal(payload, &valuation) == nil {
+			if expired {
+				valuation.Warning = "估值缓存已过期，需刷新后再核验"
+			}
+			byCode[code] = valuation
+		}
+	}
+	return portfolioanalysis.PortfolioAdvice(state, byCode, nil, time.Now())
 }
 
 func (s *Service) SavePortfolio(ctx context.Context, investments []domain.PortfolioHolding) (domain.PortfolioState, error) {

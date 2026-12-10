@@ -116,10 +116,7 @@ func (s *Service) PortfolioAIAnalysis(ctx context.Context, force bool) (domain.P
 		}
 	}
 
-	advice, err := s.PortfolioAdvice(ctx, false)
-	if err != nil {
-		return domain.PortfolioAIAnalysis{}, err
-	}
+	advice := s.portfolioAdviceForState(ctx, state, false)
 	evidence := s.collectAIEvidence(ctx, advice.Items)
 	if universe, universeErr := s.loadMarketUniverse(ctx, false); universeErr == nil {
 		contextEvidence, contextWarnings := s.marketGlobalContext(ctx, universe, false)
@@ -140,14 +137,22 @@ func (s *Service) PortfolioAIAnalysis(ctx context.Context, force bool) (domain.P
 	if err != nil {
 		if stale, found, cacheErr := s.loadPortfolioAIAnalysis(ctx, state, true); cacheErr == nil && found {
 			stale.Stale = true
+			applyPortfolioDecisionGuards(&stale, advice)
 			stale.Limitations = append(stale.Limitations, "DeepSeek 刷新失败，当前显示上次缓存："+err.Error())
 			return stale, nil
 		}
 		return domain.PortfolioAIAnalysis{}, err
 	}
+	// A model review can take minutes. Re-read the ledger before returning or
+	// caching any decision so intervening cash/position changes are respected.
+	currentState, err := s.store.LoadPortfolio(ctx)
+	if err != nil {
+		return domain.PortfolioAIAnalysis{}, err
+	}
+	applyPortfolioDecisionGuards(&analysis, s.cachedPortfolioAdvice(ctx, currentState))
 	encoded, err := json.Marshal(analysis)
 	if err == nil {
-		err = s.store.PutCache(ctx, portfolioAIKey(state), "deepseek", encoded, s.cfg.AIAnalysisTTL)
+		err = s.store.PutCache(ctx, portfolioAIKey(currentState), "deepseek", encoded, s.cfg.AIAnalysisTTL)
 	}
 	if err != nil {
 		s.logger.Warn("save portfolio AI analysis failed", "error", err)
@@ -178,6 +183,7 @@ func (s *Service) loadPortfolioAIAnalysis(ctx context.Context, state domain.Port
 		item.QualitySummary = qualitySummaryWithDimensions(item.QualityRating, item.QualitySummary, item.Dimensions)
 		item.MissingEvidence = reconcileMissingEvidence(item.MissingEvidence, item.Dimensions)
 	}
+	applyPortfolioDecisionGuards(&analysis, s.cachedPortfolioAdvice(ctx, state))
 	return analysis, true, nil
 }
 
@@ -225,7 +231,6 @@ func (s *Service) analyzePortfolioBySecurity(ctx context.Context, advice domain.
 	limitations := cleanStrings(advice.Warnings, 8)
 	models := map[string]struct{}{}
 	usage := domain.PortfolioAIUsage{}
-	successfulStocks := 0
 	for result := range results {
 		ordered[result.index] = result
 		if result.err != nil {
@@ -234,18 +239,12 @@ func (s *Service) analyzePortfolioBySecurity(ctx context.Context, advice domain.
 			limitations = append(limitations, base.Name+"复核失败："+result.err.Error())
 			continue
 		}
-		if advice.Items[result.index].AssetType == "stock" {
-			successfulStocks++
-		}
 		usage.PromptTokens += result.usage.PromptTokens
 		usage.CompletionTokens += result.usage.CompletionTokens
 		usage.TotalTokens += result.usage.TotalTokens
 		if result.model != "" {
 			models[result.model] = struct{}{}
 		}
-	}
-	if successfulStocks == 0 {
-		return domain.PortfolioAIAnalysis{}, errors.New("所有股票的逐标的质地复核均失败")
 	}
 
 	items := make([]domain.PortfolioAIItem, 0, len(ordered))
@@ -263,6 +262,7 @@ func (s *Service) analyzePortfolioBySecurity(ctx context.Context, advice domain.
 	analysis := summarizeSecurityAnalyses(items, state.Revision, now, model)
 	analysis.Limitations = cleanStrings(limitations, 10)
 	analysis.Usage = usage
+	applyPortfolioDecisionGuards(&analysis, advice)
 	return analysis, nil
 }
 
@@ -351,13 +351,13 @@ func summarizeSecurityAnalyses(items []domain.PortfolioAIItem, revision int64, n
 	summary := fmt.Sprintf("已逐标的复核 %d 只股票：%d 只三项质地证据完整，%d 只仍有待核验证据，%d 只出现逻辑破坏信号。", stocks, verified, ratingCounts["B"]+ratingCounts["C"], ratingCounts["D"])
 	observations := []string{
 		fmt.Sprintf("操作分布：加仓 %d、持有 %d、暂停加仓 %d、研究候选 %d、减仓 %d、退出 %d。", actionCounts["add"], actionCounts["hold"], actionCounts["pause"], actionCounts["research"], actionCounts["reduce"], actionCounts["exit"]),
-		"竞争地位、增长来源和股东质量均由逐标的年报及结构化数据验签，组合层规则不会覆盖硬集中度与高估约束。",
+		"竞争地位、增长来源和股东质量经过输入来源与引用校验；公司事实仍需核验原文。动作与研究额度由当前账本、数据有效性和组合上限重新计算。",
 	}
 	return domain.PortfolioAIAnalysis{
 		GeneratedAt: now, PortfolioRevision: revision, Provider: "deepseek", Model: model,
 		Methodology: aiMethodology, RiskLevel: riskLevel, Confidence: confidence,
 		Summary: summary, PortfolioObservations: observations, Items: items,
-		Disclaimer: "AI 复核仅是决策辅助；参考金额未计税费、滑点、整手、流动性和个人现金需求，不会自动执行交易。",
+		Disclaimer: "目标差额不是买卖金额；研究额度仅使用账本现金并计入保留现金、费用缓冲和组合集中度，不代表已核验券商冻结资金、税费、整手与成交条件，不会自动执行交易。",
 	}
 }
 
@@ -389,6 +389,10 @@ func nonStockAIItem(base domain.PortfolioAdviceItem) domain.PortfolioAIItem {
 func failedSecurityAIItem(base domain.PortfolioAdviceItem) domain.PortfolioAIItem {
 	item := nonStockAIItem(base)
 	item.Action, item.ActionLabel = "research", aiActionLabel("research")
+	if base.Action == "reduce" {
+		item.Action, item.ActionLabel = "reduce", aiActionLabel("reduce")
+	}
+	item.ReferenceValue = 0
 	item.ThesisStatus, item.QualityRating = "uncertain", "C"
 	item.QualitySummary = qualitySummary("C", "本次逐标的证据复核失败。")
 	item.Dimensions = defaultQualityDimensions("stock")
@@ -584,20 +588,6 @@ func normalizeAIOutput(content []byte, advice domain.PortfolioAdvice, model stri
 		rating := qualityRating(base.AssetType, dimensions)
 		thesis := thesisFromRating(rating)
 		missing := reconcileMissingEvidence(generated.MissingEvidence, dimensions)
-		// The model may explain or strengthen a deterministic guard, but it must
-		// not weaken concentration and high-valuation controls.
-		if base.Action == "reduce" && action != "exit" {
-			action = "reduce"
-		}
-		if base.Action == "watch" && base.Valuation != nil && base.Valuation.Zone == "high" {
-			action = "pause"
-		}
-		if action == "add" && (rating != "A" || len(missing) > 0 || base.IndustryWeight > advice.Methodology.IndustryHardLimit) {
-			action = "research"
-		}
-		if action == "exit" && thesis != "broken" {
-			action = enumOr(base.Action, []string{"research", "hold", "reduce"}, "research")
-		}
 		valuationZone := "unknown"
 		if base.Valuation != nil {
 			valuationZone = base.Valuation.Zone
@@ -649,9 +639,7 @@ func normalizeAIOutput(content []byte, advice domain.PortfolioAdvice, model stri
 			ReviewTrigger: "下一次每日复核或补齐法定报告证据后复核",
 		})
 	}
-	sort.SliceStable(result.Items, func(i, j int) bool {
-		return aiActionPriority(result.Items[i].Action) < aiActionPriority(result.Items[j].Action)
-	})
+	applyPortfolioDecisionGuards(&result, advice)
 	return result, nil
 }
 
@@ -1052,7 +1040,7 @@ func qualitySummaryWithDimensions(rating, generated string, dimensions []domain.
 func aiActionLabel(action string) string {
 	switch action {
 	case "add":
-		return "分批加仓"
+		return "分批加仓候选"
 	case "hold":
 		return "持有"
 	case "pause":

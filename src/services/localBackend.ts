@@ -110,6 +110,10 @@ export interface BackendPortfolioAdviceItem {
   urgency: "high" | "medium" | "low" | "data";
   confidence: "high" | "medium" | "low";
   fundamentalStatus: "supported" | "unverified" | "broken" | "not_applicable";
+  targetGapValue?: number | null;
+  buyEligible?: boolean;
+  buyBlockedReasons?: string[];
+  weightsReliable?: boolean;
   referenceAdjustmentValue: number;
   referenceAdjustmentQuantity: number;
   rationale: string[];
@@ -121,6 +125,10 @@ export interface BackendPortfolioAdvice {
   generatedAt: string;
   portfolioRevision: number;
   summary: {
+    pricesReady?: boolean;
+    cashBalance?: number;
+    cashReserve?: number;
+    availableCash?: number;
     totalValue: number;
     targetWeightTotal: number;
     valuationCoverage: number;
@@ -147,6 +155,10 @@ export interface BackendPortfolioAdvice {
     industrySoftLimit: number;
     industryHardLimit: number;
     fundamentalGateRequired: boolean;
+    singleStockAddLimit?: number;
+    singleStockHardLimit?: number;
+    cashReserveWeight?: number;
+    feeBufferRate?: number;
   };
 }
 
@@ -175,6 +187,10 @@ export interface BackendPortfolioAIItem {
   industryWeight: number;
   valuationZone: "low" | "fair" | "high" | "unknown";
   referenceAdjustmentValue: number;
+  targetGapValue?: number | null;
+  researchBudget?: number;
+  decisionReasons?: string[];
+  weightsReliable?: boolean;
   rationale: string[];
   missingEvidence: string[];
   reviewTrigger: string;
@@ -438,6 +454,7 @@ export interface MarketListQuery {
 }
 
 export interface BackendPortfolioAIAnalysis {
+  decisionAsOf?: string;
   generatedAt: string;
   portfolioRevision: number;
   provider: "deepseek";

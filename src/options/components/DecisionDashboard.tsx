@@ -49,17 +49,15 @@ const fundamentalLabel = {
 } as const;
 
 const adjustmentText = (item: BackendPortfolioAdviceItem) => {
-  if (!item.referenceAdjustmentValue) return "暂不调整";
-  const direction = item.referenceAdjustmentValue > 0 ? "增加" : "减少";
-  const quantity = Math.abs(item.referenceAdjustmentQuantity);
-  const unit =
-    item.assetType === "stock" || item.assetType === "etf" ? "股" : "份";
-  return `${direction} ${money(Math.abs(item.referenceAdjustmentValue))}${quantity ? ` · 约 ${quantity.toLocaleString("zh-CN")} ${unit}` : ""}`;
+  if (item.targetGapValue == null) return "数据或目标待核验，不计算差额";
+  if (!item.targetGapValue) return "已达目标比例";
+  return `${item.targetGapValue > 0 ? "低于目标" : "超出目标"} ${money(Math.abs(item.targetGapValue))} · 非交易金额`;
 };
 
 const aiAdjustmentText = (item: BackendPortfolioAIItem) => {
-  if (!item.referenceAdjustmentValue) return "不生成交易金额";
-  return `${item.referenceAdjustmentValue > 0 ? "目标差额" : "超目标差额"} ${money(Math.abs(item.referenceAdjustmentValue))}`;
+  if (item.researchBudget && item.researchBudget > 0)
+    return `本轮研究额度 ≤ ${money(item.researchBudget)} · 下单前核验`;
+  return "本轮新增额度为零";
 };
 
 const aiRiskLabel = {
@@ -85,8 +83,10 @@ const evidenceProgressText = (item: BackendPortfolioAIItem) => {
     shareholder_quality: "股东",
   } as const;
   const parts = item.dimensions.map((dimension) => {
-    if (dimension.status === "supported") return `${shortLabel[dimension.key]} 已验`;
-    if (dimension.status === "broken") return `${shortLabel[dimension.key]} 破坏`;
+    if (dimension.status === "supported")
+      return `${shortLabel[dimension.key]} 已验`;
+    if (dimension.status === "broken")
+      return `${shortLabel[dimension.key]} 破坏`;
     const sources = new Set(
       dimension.evidence.map((evidence) => evidence.sourceId).filter(Boolean),
     ).size;
@@ -214,7 +214,12 @@ export const DecisionDashboard: React.FC = () => {
       .filter((item) => item.action !== "hold")
       .slice(0, 6);
     const scatter = items
-      .filter((item) => item.valuation?.score != null && item.targetWeight > 0)
+      .filter(
+        (item) =>
+          item.weightsReliable &&
+          item.valuation?.score != null &&
+          item.targetWeight > 0,
+      )
       .map((item) => ({
         name: item.name,
         code: item.code,
@@ -233,7 +238,7 @@ export const DecisionDashboard: React.FC = () => {
           <div className="section-kicker">SHENGJING COMBINATION METHOD</div>
           <h2 id="decision-title">组合方法操作建议</h2>
           <p>
-            组合优先、低频再平衡；低估低配先进入质地复核，证据完整后才升级为加仓。
+            组合优先、低频再平衡；只有股票通过质地、估值、仓位与共享现金检查，才分配研究额度。
           </p>
         </div>
         <button
@@ -251,7 +256,7 @@ export const DecisionDashboard: React.FC = () => {
           <article>
             <span>待复核补仓</span>
             <strong>{advice.summary.researchCount}</strong>
-            <small>估值仓位通过，质地待核验</small>
+            <small>研究候选，需逐项通过加仓条件</small>
           </article>
           <article>
             <span>建议减仓</span>
@@ -264,7 +269,9 @@ export const DecisionDashboard: React.FC = () => {
             <small>行业权重超过 20%</small>
           </article>
           <article>
-            <span>组合市值</span>
+            <span>
+              {advice.summary.pricesReady ? "组合市值" : "已记录市值（待核验）"}
+            </span>
             <strong className="decision-total">
               {money(advice.summary.totalValue)}
             </strong>
@@ -273,6 +280,15 @@ export const DecisionDashboard: React.FC = () => {
               {advice.portfolioRevision}
             </small>
           </article>
+        </div>
+      )}
+
+      {advice?.summary.availableCash != null && (
+        <div className="notice">
+          仅新增股票 · 账本现金 {money(advice.summary.cashBalance ?? 0)} ·
+          保留现金 {money(advice.summary.cashReserve ?? 0)} · 本轮共享现金上限{" "}
+          {money(advice.summary.availableCash)}（含费用缓冲）。
+          账户外资金需入账后才参与计算；研究额度不是下单金额。
         </div>
       )}
 
@@ -301,7 +317,11 @@ export const DecisionDashboard: React.FC = () => {
                 <div className="action-identity">
                   <strong>{item.name}</strong>
                   <small>
-                    {item.code} · 实际 {item.actualWeight.toFixed(1)}% / 目标{" "}
+                    {item.code} · 实际{" "}
+                    {item.weightsReliable
+                      ? item.actualWeight.toFixed(1) + "%"
+                      : "待核验"}{" "}
+                    / 目标{" "}
                     {item.targetWeight
                       ? item.targetWeight.toFixed(1) + "%"
                       : "未设"}
@@ -365,6 +385,9 @@ export const DecisionDashboard: React.FC = () => {
                   · {new Date(aiAnalysis.generatedAt).toLocaleString("zh-CN")}
                   {aiAnalysis.cached ? " · 本地缓存" : ""}
                   {aiAnalysis.stale ? " · 已过期" : ""}
+                  {aiAnalysis.decisionAsOf
+                    ? ` · 仓位重算 ${new Date(aiAnalysis.decisionAsOf).toLocaleString("zh-CN")}`
+                    : ""}
                   {aiAnalysis.usage?.totalTokens
                     ? ` · ${aiAnalysis.usage.totalTokens.toLocaleString("zh-CN")} tokens`
                     : ""}
@@ -382,7 +405,9 @@ export const DecisionDashboard: React.FC = () => {
                         <strong>{item.name}</strong>
                         <small>
                           {item.code} · {item.industry || "未分类"}{" "}
-                          {item.industryWeight.toFixed(1)}%
+                          {item.weightsReliable
+                            ? item.industryWeight.toFixed(1) + "%"
+                            : "占比待核验"}
                         </small>
                       </div>
                       <div>
@@ -404,7 +429,21 @@ export const DecisionDashboard: React.FC = () => {
                         </small>
                       </div>
                       <div className="ai-review-reason">
-                        <p>{item.rationale[0] || "等待更多可核验信息。"}</p>
+                        <p>
+                          {item.decisionReasons?.[0] ||
+                            item.rationale[0] ||
+                            "等待更多可核验信息。"}
+                        </p>
+                        {!!item.decisionReasons?.length && (
+                          <details>
+                            <summary>查看额度条件</summary>
+                            <ul>
+                              {item.decisionReasons.map((reason, index) => (
+                                <li key={index}>{reason}</li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
                         <small title={item.missingEvidence.join("；")}>
                           {evidenceProgressText(item)}
                         </small>
@@ -535,7 +574,7 @@ export const DecisionDashboard: React.FC = () => {
                     <th>估值 / 质地</th>
                     <th>实际 / 目标</th>
                     <th>偏离 / 容忍带</th>
-                    <th>参考调整</th>
+                    <th>目标差额（非交易金额）</th>
                     <th>置信度</th>
                   </tr>
                 </thead>
@@ -577,7 +616,10 @@ export const DecisionDashboard: React.FC = () => {
                       </td>
                       <td>
                         <strong>
-                          {item.actualWeight.toFixed(1)}% /{" "}
+                          {item.weightsReliable
+                            ? item.actualWeight.toFixed(1) + "%"
+                            : "待核验"}{" "}
+                          /{" "}
                           {item.targetWeight
                             ? item.targetWeight.toFixed(1) + "%"
                             : "未设"}
@@ -585,20 +627,28 @@ export const DecisionDashboard: React.FC = () => {
                         <small>
                           {money(item.marketValue)} ·{" "}
                           {item.industry || "未分类"}{" "}
-                          {item.industryWeight.toFixed(1)}%
+                          {item.weightsReliable
+                            ? item.industryWeight.toFixed(1) + "%"
+                            : "占比待核验"}
                         </small>
                       </td>
                       <td>
                         <strong
                           className={item.weightDrift >= 0 ? "up" : "down"}
                         >
-                          {item.weightDrift >= 0 ? "+" : ""}
-                          {item.weightDrift.toFixed(1)}%
+                          {item.weightsReliable
+                            ? `${item.weightDrift >= 0 ? "+" : ""}${item.weightDrift.toFixed(1)}%`
+                            : "待核验"}
                         </strong>
                         <small>±{item.tolerance.toFixed(1)}%</small>
                       </td>
                       <td>
                         <strong>{adjustmentText(item)}</strong>
+                        {!!item.buyBlockedReasons?.length && (
+                          <small title={item.buyBlockedReasons.join("；")}>
+                            {item.buyBlockedReasons[0]}
+                          </small>
+                        )}
                       </td>
                       <td>
                         <strong>{confidenceLabel[item.confidence]}</strong>
@@ -631,7 +681,13 @@ export const DecisionDashboard: React.FC = () => {
               {advice.methodology.maximumTolerance} 个百分点。
             </p>
             <p>
-              默认半年到一年做一次再平衡；硬集中风险与投资逻辑破坏例外。估值是相对自身历史的位置，不等于内在价值。参考调仓金额未计入税费、滑点、最低交易单位和你的现金需求，不构成自动交易指令。
+              默认半年到一年做一次再平衡；硬集中风险与投资逻辑破坏例外。
+              历史分位不等于内在价值。新增股票上限{" "}
+              {advice.methodology.singleStockAddLimit ?? "待更新"}%、
+              单股风险上限 {advice.methodology.singleStockHardLimit ?? "待更新"}
+              %、 行业上限 {advice.methodology.industryHardLimit}
+              %，均为本项目的策略参数。
+              研究额度共用现金预算，不生成可执行股数；下单前仍需核验冻结资金、税费、整手和成交条件。
             </p>
           </div>
         </details>

@@ -83,7 +83,7 @@ func (p *Sina) StockQuotes(ctx context.Context, instruments []domain.InstrumentR
 		if previous > 0 {
 			changePercent = change / previous * 100
 		}
-		asOf := now
+		var asOf time.Time
 		if parsed, err := time.ParseInLocation("2006-01-02 15:04:05", fields[30]+" "+fields[31], shanghaiLocation()); err == nil {
 			asOf = parsed
 		}

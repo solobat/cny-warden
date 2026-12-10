@@ -100,7 +100,7 @@ func TestRouterLocalSecurity(t *testing.T) {
 	request.Header.Set("X-CNY-Warden-Key", "test-key")
 	response = httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"version":"shengjing-combination-v1"`) || !strings.Contains(response.Body.String(), `"actionLabel":"补充行情"`) {
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"version":"stock-cash-guard-v2"`) || !strings.Contains(response.Body.String(), `"actionLabel":"补齐组合行情"`) || !strings.Contains(response.Body.String(), `"availableCash":0`) {
 		t.Fatalf("unexpected portfolio advice: status=%d body=%s", response.Code, response.Body.String())
 	}
 

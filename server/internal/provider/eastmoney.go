@@ -98,7 +98,8 @@ func (p *EastMoney) StockQuotes(ctx context.Context, instruments []domain.Instru
 		if assetType == "" {
 			assetType = inferType(row.Code, "")
 		}
-		asOf := now
+		// A fetch timestamp cannot prove the quote itself is current.
+		var asOf time.Time
 		if row.Timestamp > 0 {
 			asOf = time.Unix(row.Timestamp, 0)
 		}
@@ -178,7 +179,7 @@ func (p *EastMoney) FundQuote(ctx context.Context, instrument domain.InstrumentR
 	}
 	asOf, err := time.ParseInLocation("2006-01-02", latest.Date, shanghaiLocation())
 	if err != nil {
-		asOf = time.Now()
+		return domain.Quote{}, errors.New("基金净值日期无效")
 	}
 	return domain.Quote{
 		InstrumentID:  domain.InstrumentID(code, "fund"),
